@@ -118,8 +118,8 @@ export function createQuizView({ highscores, mistakes }) {
     document.querySelector("#mode-correction-best").textContent = openQuestions;
     elements.mistakeHelp.classList.toggle("hidden", !isCorrection);
     elements.mistakeStorage.textContent = mistakes.persistent
-      ? "Fehler werden nur in diesem Browser gespeichert."
-      : "Fehler und Korrekturen bleiben für diese Sitzung erhalten; dauerhaftes Speichern ist nicht verfügbar.";
+      ? "Das Quiz speichert deine Fehler nur in diesem Browser."
+      : "Das Quiz speichert deine Fehler und Korrekturen nur für diese Sitzung.";
     elements.launchTopicButton.disabled = !mapReady || (isCorrection && !mistakes.count);
     elements.start.disabled = elements.launchTopicButton.disabled;
     elements.newRound.disabled = isCorrection && !mistakes.count;
@@ -145,8 +145,8 @@ export function createQuizView({ highscores, mistakes }) {
     const best = highscores.getBest(selectedMode, Number(elements.count.value));
     elements.personalBest.textContent = best === null ? "Dein Rekord: noch keiner" : `Dein Rekord: ${best}/${elements.count.value}`;
     elements.highscoreStorage.textContent = highscores.persistent
-      ? "Rekorde werden nur in diesem Browser gespeichert."
-      : "Rekorde bleiben für diese Sitzung erhalten; dauerhaftes Speichern ist nicht verfügbar.";
+      ? "Das Quiz speichert deine Rekorde nur in diesem Browser."
+      : "Das Quiz speichert deine Rekorde nur für diese Sitzung.";
     const roundActive = Boolean(game && !game.finished);
     elements.resetRecords.disabled = roundActive || !highscores.hasRecords;
     elements.resetRecordsHint.classList.toggle("hidden", !roundActive);
@@ -158,7 +158,7 @@ export function createQuizView({ highscores, mistakes }) {
     elements.start.classList.toggle("hidden", isLearn || Boolean(game));
     elements.restart.classList.toggle("hidden", isLearn || !game || game.finished);
     elements.restart.textContent = game?.isPractice ? "Übung neu starten" : "Neustart";
-    elements.practiceLabel.textContent = isCorrection ? "Fehler korrigieren · Übungsrunde – ohne Rekordwertung" : "Fehler üben · Übungsrunde – ohne Rekordwertung";
+    elements.practiceLabel.textContent = isCorrection ? "Fehler korrigieren · Übungsrunde ohne Rekordwertung" : "Fehler üben · Übungsrunde ohne Rekordwertung";
     elements.practiceLabel.classList.toggle("hidden", !game?.isPractice);
     elements.next.classList.toggle("hidden", !game || game.finished || !game.answered);
     elements.next.disabled = !game?.answered;
@@ -187,7 +187,7 @@ export function createQuizView({ highscores, mistakes }) {
     }
     if (!game) {
       if (isCorrection) {
-        elements.question.textContent = mistakes.count ? `${openQuestions} aus deinen bisherigen Quizantworten.` : "Keine offenen Fehler. Spiele ein Quiz, um schwierige Fragen hier zu sammeln.";
+        elements.question.textContent = mistakes.count ? `${openQuestions} aus früheren Runden.` : "Du hast keine offenen Fehler. Wenn du eine Frage im Quiz falsch beantwortest, erscheint sie hier.";
         elements.options.classList.add("hidden");
         setFeedback(mistakes.count ? "Drücke Start, um deine Fehler zu korrigieren." : "");
         return;
@@ -196,7 +196,7 @@ export function createQuizView({ highscores, mistakes }) {
         mix: "Sieben Kartenthemen in einer Runde.",
         photo: "Erkenne die Sehenswürdigkeit auf dem Foto.",
         seat: "Ordne den markierten Gebieten ihren Verwaltungssitz zu.",
-      }[mode] ?? "Wähle ein Kartenziel zum Erkunden oder starte das Quiz.";
+      }[mode] ?? "Wähle einen Ort auf der Karte oder starte das Quiz.";
       elements.options.classList.add("hidden");
       setFeedback("");
       return;

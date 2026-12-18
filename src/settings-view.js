@@ -65,8 +65,8 @@ export function createSettingsView({ updateWorkspaceTop, getState, highscores, o
   let resetTarget = null;
   function updateResetDescription() {
     elements.resetRecordsDescription.textContent = elements.resetAllRecords.checked
-      ? "Alle Rekorde für alle Modi und Fragenanzahlen in diesem Browser werden gelöscht."
-      : `Nur der Rekord für ${resetTarget.label} mit ${resetTarget.count} Fragen wird gelöscht. Andere Rekorde bleiben erhalten.`;
+      ? "Das Quiz löscht in diesem Browser alle Rekorde für alle Modi und Fragenanzahlen."
+      : `Das Quiz löscht nur den Rekord für ${resetTarget.label} mit ${resetTarget.count} Fragen.`;
   }
 
   events.on(elements.resetRecords, "click", () => {
