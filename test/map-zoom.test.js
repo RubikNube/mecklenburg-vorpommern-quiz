@@ -72,3 +72,14 @@ test("responsive map bounds fit wide and tall viewports without cropping the sou
   assert.equal(zoomed.width / zoomed.height, 2);
   assert.deepEqual(zoomView(zoomed, wide, 0.25), wide);
 });
+
+test("phone zoom grows vertically before cropping and keeps panning inside the map", () => {
+  const phone = { x: -85, y: -15, width: 1220, height: 810, maxHeightRatio: 1.5 };
+  const medium = zoomView(phone, phone, 2);
+  assert.equal(medium.height, 810);
+  assert.equal(panView(medium, phone, 0, 100).y, -15);
+  const close = zoomView(medium, phone, 2);
+  assert.equal(close.height, close.width * 1.5);
+  assert.equal(panView(close, phone, 0, 1000).y, 795 - close.height);
+  assert.deepEqual(zoomView(close, phone, 0.25), { x: -85, y: -15, width: 1220, height: 810 });
+});

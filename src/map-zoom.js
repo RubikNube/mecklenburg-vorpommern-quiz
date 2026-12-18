@@ -17,9 +17,15 @@ export function fitMapBounds(source, aspectRatio) {
   };
 }
 
+// Grow the phone viewport with the zoom until it fills the available height.
+// Beyond that point, zooming crops the map vertically as well as horizontally.
+function viewHeight(width, bounds) {
+  return Math.min(bounds.height, width * (bounds.maxHeightRatio ?? bounds.height / bounds.width));
+}
+
 export function constrainView(view, bounds) {
   const width = clamp(view.width, bounds.width / MAX_ZOOM, bounds.width);
-  const height = width * bounds.height / bounds.width;
+  const height = viewHeight(width, bounds);
   return {
     x: clamp(view.x, bounds.x, bounds.x + bounds.width - width),
     y: clamp(view.y, bounds.y, bounds.y + bounds.height - height),
@@ -31,7 +37,7 @@ export function constrainView(view, bounds) {
 // Anchor fractions describe a position in the visible viewport, not in map data.
 export function zoomView(view, bounds, factor, anchor = { x: 0.5, y: 0.5 }) {
   const width = clamp(view.width / factor, bounds.width / MAX_ZOOM, bounds.width);
-  const height = width * bounds.height / bounds.width;
+  const height = viewHeight(width, bounds);
   return constrainView({
     x: view.x + (view.width - width) * anchor.x,
     y: view.y + (view.height - height) * anchor.y,
@@ -74,8 +80,20 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percentage }) {
   const original = svg.viewBox.baseVal;
   const sourceBounds = { x: original.x, y: original.y, width: original.width, height: original.height };
-  const viewport = svg.getBoundingClientRect();
-  let bounds = fitMapBounds(sourceBounds, viewport.width / viewport.height);
+  const questionBar = document.querySelector(".questionBar");
+  const mapHeader = host.parentElement.querySelector(".mapHeader");
+  function measureBounds() {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return sourceBounds;
+    if (!document.body.classList.contains("mapQuestion") || !window.matchMedia("(max-width: 600px)").matches) {
+      return fitMapBounds(sourceBounds, rect.width / rect.height);
+    }
+    const panel = host.parentElement.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(document.querySelector(".workspace")).rowGap);
+    const available = window.innerHeight - questionBar.getBoundingClientRect().height - gap - (panel.height - rect.height);
+    return { ...sourceBounds, maxHeightRatio: Math.max(sourceBounds.height / sourceBounds.width, available / rect.width) };
+  }
+  let bounds = measureBounds();
   let view = { ...bounds };
   let gesture = null;
   let pointerId = null;
@@ -83,9 +101,28 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   const listeners = new AbortController();
   const on = (target, type, handler, options = {}) => target.addEventListener(type, handler, { ...options, signal: listeners.signal });
 
-  function render(next) {
+  function render(next, gestureCenter) {
+    const growing = bounds.maxHeightRatio && next.width < view.width;
     view = constrainView(next, bounds);
     const zoom = bounds.width / view.width;
+    if (bounds.maxHeightRatio) svg.style.setProperty("--view-ratio", String(view.width / view.height));
+    else svg.style.removeProperty("--view-ratio");
+    // A short page may initially leave the settings above the question.
+    // Scroll only as far as necessary to expose the newly added map area.
+    if (growing) {
+      const overflow = host.parentElement.getBoundingClientRect().bottom - window.innerHeight;
+      if (overflow > 0) window.scrollBy({ top: Math.ceil(overflow), behavior: "instant" });
+    }
+    if (gestureCenter) {
+      // Measure after expansion and scrolling to keep the grabbed point under the fingers.
+      const rect = svg.getBoundingClientRect();
+      const scale = view.width / rect.width;
+      view = constrainView({
+        width: view.width,
+        x: gesture.view.x + gesture.anchor.x * gesture.view.width - (gestureCenter.x - rect.left) * scale,
+        y: gesture.view.y + gesture.anchor.y * gesture.view.height - (gestureCenter.y - rect.top) * scale,
+      }, bounds);
+    }
     svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.width} ${view.height}`);
     host.classList.toggle("mapHost--zoomed", zoom > 1);
     zoomIn.disabled = zoom >= MAX_ZOOM;
@@ -117,7 +154,6 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
     gesture = {
       start: center,
       view: { ...view },
-      rect: svg.getBoundingClientRect(),
       anchor: anchorAt(center),
       distance: points.length > 1 ? distance(points[0], points[1]) : null,
       moved: moved || points.length > 1,
@@ -134,9 +170,7 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
       const factor = distance(points[0], points[1]) / Math.max(gesture.distance, 1);
       next = zoomView(next, bounds, Math.max(factor, 0.001), gesture.anchor);
     }
-    render(panView(next, bounds,
-      (gesture.start.x - center.x) * next.width / gesture.rect.width,
-      (gesture.start.y - center.y) * next.height / gesture.rect.height));
+    render(next, center);
     host.classList.add("mapHost--dragging");
   }
 
@@ -265,23 +299,26 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
     touchActive = false;
     touchOwned = false;
   }
-  const resizeObserver = new ResizeObserver(() => {
-    const rect = svg.getBoundingClientRect();
-    const nextBounds = fitMapBounds(sourceBounds, rect.width / rect.height);
-    if (nextBounds.width === bounds.width && nextBounds.height === bounds.height) return;
+  function resize() {
+    const nextBounds = measureBounds();
+    if (nextBounds.width === bounds.width && nextBounds.height === bounds.height
+      && nextBounds.maxHeightRatio === bounds.maxHeightRatio) return;
     cancel();
     const zoom = bounds.width / view.width;
     const center = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
     bounds = nextBounds;
     render(zoom <= 1 ? bounds : {
       x: center.x - bounds.width / zoom / 2,
-      y: center.y - bounds.height / zoom / 2,
+      y: center.y - viewHeight(bounds.width / zoom, bounds) / 2,
       width: bounds.width / zoom,
     });
-  });
+  }
+  const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(svg);
+  resizeObserver.observe(questionBar);
+  resizeObserver.observe(mapHeader);
   on(window, "blur", cancel);
-  on(window, "resize", cancel);
+  on(window, "resize", () => { cancel(); resize(); });
   on(svg, "dragstart", (event) => event.preventDefault());
   render(view);
 

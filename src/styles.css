@@ -175,7 +175,7 @@ dialog::backdrop { background: #091b35a8; }
 .mapHost--zoomed #mvMap { cursor: grab; }
 .mapHost--dragging #mvMap, .mapHost--dragging #mvMap * { cursor: grabbing; }
 .mapHost--dragging { user-select: none; }
-.mapHelp { margin-top: 8px; color: var(--muted); font-size: .84rem; }
+.mapHelp { flex-basis: 100%; color: var(--muted); font-size: .84rem; }
 .mapHelp summary { min-height: 28px; padding: 4px 0; }
 .mapHelp p { margin: 4px 0; }
 .seaLabel { fill: var(--coast); font: 500 23px Georgia, serif; letter-spacing: 8px; pointer-events: none; user-select: none; }
@@ -253,6 +253,23 @@ dialog::backdrop { background: #091b35a8; }
   .modeGrid { grid-template-columns: 1fr; }
   .modeCard { grid-template-columns: 50px minmax(0, 1fr) 16px; padding: 7px 10px; }
   .modeCard__thumbnail { width: 50px; height: 50px; }
+  .mapQuestion .workspace { gap: 6px; }
+  .mapQuestion .questionBar, .mapQuestion .mapWrap { margin-inline: -12px; }
+  .mapQuestion .questionBar { padding: 6px 10px 8px; }
+  .mapQuestion #restart { float: right; max-width: 38%; margin-left: 6px; padding: 4px 8px; font-size: .85rem; }
+  .mapQuestion .questionTopic, .mapQuestion .practiceLabel { margin-bottom: 2px; }
+  .mapQuestion .question { display: flow-root; font-size: .95rem; }
+  .mapQuestion .question__target { display: inline; margin: 0; font-size: 1.2rem; }
+  .mapQuestion .stats { margin-top: 4px; }
+  .mapQuestion #quizProgress { clear: both; height: 5px; margin: 5px 0 0; }
+  .mapQuestion .progressLabel, .mapQuestion .mapHeader h2 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .mapQuestion .quizControls { display: none; }
+  .mapQuestion .mapWrap { padding: 4px; }
+  .mapQuestion .mapHeader { justify-content: center; margin-bottom: 4px; }
+  .mapQuestion .mapToolbar { justify-content: center; }
+  .mapQuestion #mvMap { aspect-ratio: var(--view-ratio, 1220 / 810); }
   .quizActive .questionBar { max-height: 46dvh; overflow-y: auto; }
 }
 @media (max-width: 420px) {
@@ -271,7 +288,7 @@ dialog::backdrop { background: #091b35a8; }
   .workspace { display: grid; grid-template-columns: minmax(300px, 0.43fr) minmax(0, 1fr); align-items: start; }
   .sidebar { display: flex; flex-direction: column; gap: 10px; max-height: max(540px, calc(100dvh - var(--workspace-top, 100px) - 16px)); overflow: auto; scrollbar-gutter: stable; }
   .sidebar > * { flex-shrink: 0; }
-  .mapWrap { height: max(540px, calc(100dvh - var(--workspace-top, 100px) - 16px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .mapWrap { height: max(540px, calc(100dvh - var(--workspace-top, 100px) - 16px)); display: grid; grid-template-rows: auto minmax(0, 1fr); }
   .mapHost, #mvMap { height: 100%; }
   body:not(.photoMode) #mvMap { aspect-ratio: auto; }
   .photoMode .workspace { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "settings question" "settings quiz" "settings map" "settings info" "settings result"; }

@@ -18,8 +18,9 @@ export function createLayout(getState) {
       // Keep answer options visible for seat questions, and the prompt on short screens.
       const target = !sticky ? questionBar
         : ["seat", "photo"].includes(topic) ? elements.quizControls : elements.mapHost.closest(".mapWrap");
+      const gap = parseFloat(getComputedStyle(workspace).rowGap);
       const top = (window.visualViewport?.offsetTop ?? 0)
-        + (sticky ? questionBar.getBoundingClientRect().height : 0) + 12;
+        + (sticky ? questionBar.getBoundingClientRect().height : 0) + gap;
       const delta = target.getBoundingClientRect().top - top;
       if (Math.abs(delta) > 1) window.scrollTo({
         top: Math.max(0, window.scrollY + delta),

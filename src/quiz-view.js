@@ -50,6 +50,15 @@ export function createQuizView({ highscores, mistakes }) {
     totalRounds: document.querySelector("#totalRounds"),
   };
   const photo = createPhotoQuestion();
+  const phone = window.matchMedia("(max-width: 600px)");
+  const questionBar = elements.question.closest(".questionBar");
+  const actions = elements.restart.parentElement;
+  function placeRestart() {
+    const compact = phone.matches && document.body.classList.contains("mapQuestion");
+    if (compact && elements.restart.parentElement !== questionBar) questionBar.prepend(elements.restart);
+    if (!compact && elements.restart.parentElement !== actions) actions.append(elements.restart);
+  }
+  phone.addEventListener("change", placeRestart);
   function setFeedback(message, tone = "") {
     elements.feedback.textContent = message;
     elements.feedback.className = `feedback ${tone}`;
@@ -177,6 +186,8 @@ export function createQuizView({ highscores, mistakes }) {
     elements.next.textContent = game && game.index === game.questions.length - 1 ? "Ergebnis ansehen" : "Weiter";
     elements.score.textContent = String(game?.score ?? 0);
     document.body.classList.toggle("quizActive", Boolean(game && !game.finished));
+    document.body.classList.toggle("mapQuestion", Boolean(game && !game.finished && !isPhoto && mode !== "seat"));
+    placeRestart();
     elements.quizControls.classList.toggle("hidden", isLearn);
 
     if (isLearn) {
@@ -226,9 +237,9 @@ export function createQuizView({ highscores, mistakes }) {
       name.classList.add("question__target--inline");
       elements.question.replaceChildren("Wo liegt das Verbandsgebiet des ", name, "?");
     } else {
-      elements.question.replaceChildren(document.createTextNode(mode === "seat" ? "Wähle den Verwaltungssitz von:" : "Finde auf der Karte:"), name);
+      elements.question.replaceChildren(document.createTextNode(mode === "seat" ? "Wähle den Verwaltungssitz von:" : "Finde auf der Karte: "), name);
     }
     renderOptions(game, mode);
   }
-  return { render, setFeedback, photoReady: () => photo.ready, destroy: () => photo.destroy() };
+  return { render, setFeedback, photoReady: () => photo.ready, destroy() { phone.removeEventListener("change", placeRestart); photo.destroy(); } };
 }

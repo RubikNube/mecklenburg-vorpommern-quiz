@@ -416,6 +416,40 @@ try {
   await chooseMode("island");
   await configure(3);
   await click("#start");
+  const mapSize = () => evaluate(`(() => {
+    const rect = document.querySelector("#mvMap").getBoundingClientRect();
+    return { width: rect.width, height: rect.height, bottom: rect.bottom };
+  })()`);
+  await delay(500);
+  for (const [width, height] of [[320, 568], [360, 800], [430, 932], [390, 844]]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+    await delay(150);
+    const full = await mapSize();
+    assert.ok(full.width >= width - 32 && Math.abs(full.height - full.width * 810 / 1220) < 1);
+    assert.ok(await evaluate('document.querySelector(".questionBar #restart").checkVisibility() && document.documentElement.scrollWidth <= innerWidth'));
+    await evaluate('for (let i = 0; i < 3; i++) document.querySelector("#mapZoomIn").click()');
+    await delay(100);
+    const zoomed = await mapSize();
+    assert.ok(zoomed.bottom <= height + 1);
+    assert.ok(zoomed.height >= height / 2);
+    await evaluate('document.querySelector("footer .mapHelp summary").click()');
+    assert.equal((await mapSize()).height, zoomed.height);
+    assert.equal(await read("#mapZoomPercentage"), "195 %");
+    await click("footer .mapHelp summary");
+    await evaluate('for (let i = 0; i < 4; i++) document.querySelector("#mapZoomIn").click()');
+    const maximum = await mapSize();
+    assert.ok(maximum.bottom <= height + 1 && maximum.height >= zoomed.height);
+    await click("#mapZoomReset");
+    assert.equal((await mapSize()).height, full.height);
+  }
+  await click("#mapZoomIn");
+  await command("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+  await waitFor('document.querySelector("#quizControls #restart")?.checkVisibility()');
+  assert.equal(await read("#mapZoomPercentage"), "125 %");
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await waitFor('document.querySelector(".questionBar #restart")?.checkVisibility()');
+  await click("#mapZoomReset");
+  await checkNeighborContext();
   const center = await evaluate(`(() => {
     const map = document.querySelector("#mvMap");
     map.scrollIntoView({ block: "center", behavior: "instant" });
