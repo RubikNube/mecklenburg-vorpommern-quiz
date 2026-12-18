@@ -202,6 +202,7 @@ dialog::backdrop { background: #091b35a8; }
 [data-theme="dark"] .mapTarget.correct { --feature: var(--good); }
 [data-theme="dark"] .mapTarget.wrong { --feature: var(--bad); }
 .targetShape, .targetHit { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.mapTarget { -webkit-tap-highlight-color: transparent; }
 .targetShape { fill: var(--feature); stroke: var(--edge); stroke-width: 1.4px; fill-rule: evenodd; pointer-events: none; }
 .target-point .targetShape { stroke-width: 1.6px; }
 .target-line .targetShape { fill: none; stroke: var(--feature); stroke-width: 3px; stroke-linecap: round; }
