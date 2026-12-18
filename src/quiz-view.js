@@ -193,7 +193,7 @@ export function createQuizView({ highscores, mistakes }) {
         return;
       }
       elements.question.textContent = {
-        mix: "Sieben Kartenthemen in einer Runde.",
+        mix: "Fragen aus acht Kartenthemen.",
         photo: "Erkenne die Sehenswürdigkeit auf dem Foto.",
         seat: "Ordne den markierten Gebieten ihren Verwaltungssitz zu.",
       }[mode] ?? "Wähle einen Ort auf der Karte oder starte das Quiz.";
@@ -222,7 +222,12 @@ export function createQuizView({ highscores, mistakes }) {
     const name = document.createElement("strong");
     name.className = "question__target";
     name.textContent = target.name;
-    elements.question.replaceChildren(document.createTextNode(mode === "seat" ? "Wähle den Verwaltungssitz von:" : "Finde auf der Karte:"), name);
+    if (mode === "wbv") {
+      name.classList.add("question__target--inline");
+      elements.question.replaceChildren("Wo liegt das Verbandsgebiet des ", name, "?");
+    } else {
+      elements.question.replaceChildren(document.createTextNode(mode === "seat" ? "Wähle den Verwaltungssitz von:" : "Finde auf der Karte:"), name);
+    }
     renderOptions(game, mode);
   }
   return { render, setFeedback, photoReady: () => photo.ready, destroy: () => photo.destroy() };

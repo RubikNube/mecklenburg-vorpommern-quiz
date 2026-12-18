@@ -125,10 +125,11 @@ dialog::backdrop { background: #091b35a8; }
 .controls label, .learnTopics label { display: flex; align-items: center; gap: 6px; min-height: 36px; }
 .controls .check, .learnTopics label { cursor: pointer; }
 .learnTopics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr)); padding: 8px 10px; color: var(--muted); font-size: .87rem; }
-.learnTopics label:first-of-type { grid-column: 1 / -1; }
+.learnTopics label:nth-of-type(-n+2) { grid-column: 1 / -1; }
 .highscores p, .highscoreStorage { margin: 6px 0; }
 .highscoreStorage { color: var(--muted); font-size: .78rem; }
 .highscores button { margin-top: 6px; }
+.question .question__target--inline { display: inline; }
 .question { font-size: 1.08rem; font-weight: 650; overflow-wrap: anywhere; }
 .question__target { display: block; font-family: Georgia, serif; font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 400; line-height: 1.12; margin: 5px 0 10px; }
 .questionTopic, .practiceLabel, .feedback { margin: 0 0 8px; }
@@ -179,6 +180,7 @@ dialog::backdrop { background: #091b35a8; }
 .neighborContext path { fill: none; stroke: var(--coast); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .neighborCoasts path { stroke-linejoin: round; stroke-linecap: round; }
 .mapLayer { --feature: #b6cba3; --edge: #577755; --feature-hover: #cae0b0; }
+.layer-wbv { --feature: #a4d8d1; --edge: #276965; --feature-hover: #d3f6ee; }
 .layer-island { --feature: #ebd5a1; --edge: #836732; --feature-hover: #fae7ad; }
 .layer-lake { --feature: #609cb7; --edge: #296883; --feature-hover: #91c6dc; }
 .layer-river { --feature: #297c9d; --feature-hover: #153f6a; }
@@ -186,6 +188,7 @@ dialog::backdrop { background: #091b35a8; }
 .layer-sight { --feature: #9c76ac; --edge: #51285e; --feature-hover: #ecc4f3; }
 .layer-nature { --feature: #67b4a1; --edge: #23594b; --feature-hover: #a5e1c8; }
 [data-theme="dark"] .mapLayer { --feature: #40536b; --edge: #9eb4cd; --feature-hover: #586e89; }
+[data-theme="dark"] .layer-wbv { --feature: #26645f; --edge: #a1e2da; --feature-hover: #458b83; }
 [data-theme="dark"] .layer-island { --feature: #ac854b; --edge: #ffdda0; --feature-hover: #e6bc76; }
 [data-theme="dark"] .layer-lake { --feature: #3982aa; --edge: #a4e2ff; --feature-hover: #76c7ef; }
 [data-theme="dark"] .layer-river { --feature: #73cff7; --feature-hover: #d3f4ff; }
@@ -199,7 +202,7 @@ dialog::backdrop { background: #091b35a8; }
 .target-point .targetShape { stroke-width: 1.6px; }
 .target-line .targetShape { fill: none; stroke: var(--feature); stroke-width: 3px; stroke-linecap: round; }
 .targetHit { fill: transparent; stroke: transparent; stroke-width: 14px; fill-rule: evenodd; pointer-events: none; }
-.layer-map .targetHit { stroke: none; }
+.layer-map .targetHit, .layer-wbv .targetHit { stroke: none; }
 .target-line .targetHit { fill: none; stroke-width: 17px; stroke-linecap: round; }
 [data-selectable] .targetHit { pointer-events: all; cursor: pointer; }
 .target-line[data-selectable] .targetHit { pointer-events: stroke; }
@@ -220,6 +223,7 @@ dialog::backdrop { background: #091b35a8; }
 .targetInfo { position: relative; overflow-wrap: anywhere; }
 .targetCopy h2 { margin: 0 34px 6px 0; font-family: Georgia, serif; font-size: 1.35rem; font-weight: 400; }
 .targetCopy p { margin: 4px 0 8px; }
+.targetMap { display: block; width: 100%; max-height: 185px; margin-bottom: 10px; }
 .targetPhoto { display: block; width: 100%; max-height: 185px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; }
 .targetCrest { display: block; width: 62px; height: 68px; object-fit: contain; margin-bottom: 8px; }
 .infoClose { position: absolute; top: 7px; right: 7px; width: 44px; padding: 0; font-size: 1.35rem; }

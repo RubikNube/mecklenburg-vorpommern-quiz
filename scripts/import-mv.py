@@ -9,6 +9,18 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+WBV_CREDITS = """Verbandsgebiete der Wasser- und Bodenverbände · © LUNG MV, FIS Gewässer, WBV-Gebiete
+Abruf 18.12.2026 · Geometrien bereinigt, transformiert und vereinfacht, Kartenausschnitte hervorgehoben
+Daten und bearbeitete Verbandskarte unter CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/
+https://www.umweltkarten.mv-regierung.de/meta/fisg_ezg_wbv.pdf
+https://watergis-wms.cismet.de/services/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=app:WBV-Gebiete
+Verbandssitze und Internetseiten · Landesverband der Wasser- und Bodenverbände Mecklenburg-Vorpommern
+https://wbv-mv.de/uebersicht.html
+https://www.wbv-mv.de/files/opensauce/pdf/Verbaende_2026.07.29.pdf
+
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
@@ -45,7 +57,7 @@ def main():
     media_dir.mkdir(parents=True, exist_ok=True)
     for image, contents in media.items():
         (media_dir / image).write_bytes(contents)
-    (assets / "QUELLEN.txt").write_text(manifest["credits"] + "\n", encoding="utf-8")
+    (assets / "QUELLEN.txt").write_text(WBV_CREDITS + manifest["credits"] + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

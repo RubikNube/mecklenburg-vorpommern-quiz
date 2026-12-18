@@ -1,8 +1,8 @@
 # Mecklenburg-Vorpommern Quiz
 
-Das Mecklenburg-Vorpommern Quiz ist ein deutschsprachiges Kartenquiz. Auf der Karte suchst du Landkreise und kreisfreie Städte, Städte, Inseln, Seen, Flüsse, Schutzgebiete und Sehenswürdigkeiten. Der MV-Mix verbindet alle sieben Kartenthemen in einer Runde. In eigenen Quizrunden ordnest du Verwaltungssitze zu oder erkennst Sehenswürdigkeiten auf Fotos.
+Das Mecklenburg-Vorpommern Quiz ist ein deutschsprachiges Kartenquiz. Auf der Karte suchst du Landkreise und kreisfreie Städte, Städte, Inseln, Seen, Flüsse, Schutzgebiete, Sehenswürdigkeiten und die Gebiete der 27 Wasser- und Bodenverbände. Der MV-Mix zieht Fragen aus acht Kartenthemen. Ab acht Fragen kommt jedes Thema vor. In eigenen Quizrunden ordnest du Verwaltungssitze zu oder erkennst Sehenswürdigkeiten auf Fotos.
 
-Im Lernmodus blendest du die Kartenebenen einzeln ein. Wähle einen markierten Ort, um seine Infokarte zu öffnen. Die Infokarte zeigt ein Foto oder Stadtwappen, eine Kurzbeschreibung und einen Wikipedia-Link.
+Im Lernmodus blendest du die Kartenebenen einzeln ein. Wähle einen markierten Ort, um seine Infokarte zu öffnen. Die Infokarte zeigt ein Foto oder Stadtwappen, eine Kurzbeschreibung und einen Wikipedia-Link. Bei den Wasser- und Bodenverbänden siehst du eine Übersichtskarte, die Geschäftsstelle, die Fläche und einen Link zum Verband. Die Verbandsgebiete und die Landkreise lassen sich abwechselnd einblenden.
 
 Vergrößere die Karte mit dem Mausrad oder mit zwei Fingern. Mit Tab wechselst du zwischen Punkten und Flächen. Wähle einen Punkt oder eine Fläche mit Enter oder der Leertaste aus. Mit Plus und Minus änderst du die Vergrößerung. Mit den Pfeiltasten verschiebst du die Karte. Mit Pos1 setzt du den Ausschnitt zurück.
 
@@ -43,6 +43,18 @@ npm run build
 ```
 
 Das Skript prüft, ob die Einträge im Katalog zu den Kartenformen und Dateien passen. Dann aktualisiert es die Daten der App. Der reguläre Build verwendet die mitgelieferten Daten.
+
+### Wasser- und Bodenverbände
+
+Die Verbandsgebiete liegen separat vom Revistide-Paket in `src/data/wbv.js` und `src/data/wbv.svg`. Nur der Neuimport benötigt NumPy und Shapely ab 2.1 mit GEOS ab 3.12. Gleiche vor dem Import die Geschäftsstellen im Skript mit der PDF auf der [Verbandsübersicht](https://wbv-mv.de/uebersicht.html) ab.
+
+```sh
+curl -fLsS 'https://watergis-wms.cismet.de/services/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=app:WBV-Gebiete' -o /tmp/wbv.gml
+curl -fLsS https://wbv-mv.de/uebersicht.html -o /tmp/wbv.html
+python3 scripts/import-wbv.py /tmp/wbv.gml /tmp/wbv.html
+```
+
+Die [Verbandsgebiete](https://www.umweltkarten.mv-regierung.de/meta/fisg_ezg_wbv.pdf) stammen aus dem FIS Gewässer, © LUNG MV, Abruf 18.12.2026. Die Daten und die vereinfachte Verbandskarte stehen unter [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 ## Quellen und Lizenz
 

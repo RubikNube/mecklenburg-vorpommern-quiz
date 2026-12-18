@@ -61,7 +61,7 @@
             <img class="modeCard__thumbnail" src="assets/media/sight-leuchtturm-warnemuende.jpg" alt="" width="60" height="60" loading="lazy" />
             <span class="modeCard__content">
               <strong id="mode-mix-title" class="modeCard__title">MV-Mix</strong>
-              <span id="mode-mix-description" class="modeCard__description">Sieben Kartenthemen in einer Runde.</span>
+              <span id="mode-mix-description" class="modeCard__description">Fragen aus acht Kartenthemen.</span>
               <span id="mode-mix-best" class="modeCard__best" data-mode-best="mix">Dein Rekord: noch keiner · 10 Fragen</span>
             </span>
           </label>
@@ -117,6 +117,15 @@
               <strong id="mode-river-title" class="modeCard__title">Flüsse</strong>
               <span id="mode-river-description" class="modeCard__description">15 Flüsse an ihrem Verlauf erkennen.</span>
               <span id="mode-river-best" class="modeCard__best" data-mode-best="river">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="wbv" aria-labelledby="mode-wbv-title" aria-describedby="mode-wbv-description mode-wbv-best" />
+            <img class="modeCard__thumbnail" src="data/wbv.svg#wbv-20" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-wbv-title" class="modeCard__title">Wasser- und Bodenverbände</strong>
+              <span id="mode-wbv-description" class="modeCard__description">27 Verbandsgebiete auf der Karte finden.</span>
+              <span id="mode-wbv-best" class="modeCard__best" data-mode-best="wbv">Dein Rekord: noch keiner · 7 Fragen</span>
             </span>
           </label>
           <label class="modeCard">
@@ -191,6 +200,7 @@
             <fieldset id="learnTopics" class="learnTopics hidden">
               <legend>Themen im Lernmodus</legend>
               <label><input type="checkbox" data-learn-topic="map" checked /> Landkreise und kreisfreie Städte</label>
+              <label><input type="checkbox" data-learn-topic="wbv" /> Wasser- und Bodenverbände</label>
               <label><input type="checkbox" data-learn-topic="city" checked /> Städte</label>
               <label><input type="checkbox" data-learn-topic="island" checked /> Inseln</label>
               <label><input type="checkbox" data-learn-topic="lake" checked /> Seen</label>

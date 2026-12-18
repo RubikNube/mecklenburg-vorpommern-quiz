@@ -1,3 +1,12 @@
+Verbandsgebiete der Wasser- und Bodenverbände · © LUNG MV, FIS Gewässer, WBV-Gebiete
+Abruf 18.12.2026 · Geometrien bereinigt, transformiert und vereinfacht, Kartenausschnitte hervorgehoben
+Daten und bearbeitete Verbandskarte unter CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/
+https://www.umweltkarten.mv-regierung.de/meta/fisg_ezg_wbv.pdf
+https://watergis-wms.cismet.de/services/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=app:WBV-Gebiete
+Verbandssitze und Internetseiten · Landesverband der Wasser- und Bodenverbände Mecklenburg-Vorpommern
+https://wbv-mv.de/uebersicht.html
+https://www.wbv-mv.de/files/opensauce/pdf/Verbaende_2026.07.29.pdf
+
 Verwaltungsgrenzen und Inseln · DVGMV 01.10.2026 · ©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert)
 https://www.laiv-mv.de/Geoinformation/Geobasisdaten/Verwaltungsstrukturen/
 Gewässer · © OpenStreetMap-Mitwirkende, ODbL 1.0, Auszug über Geofabrik, vereinfacht

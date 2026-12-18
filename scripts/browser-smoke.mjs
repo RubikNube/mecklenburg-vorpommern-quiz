@@ -265,6 +265,24 @@ try {
   assert.equal(await evaluate('document.querySelector(".layer-map").classList.contains("hidden")'), true);
   await checkNeighborContext();
   await click('[data-learn-topic="map"]');
+  await click('[data-learn-topic="wbv"]');
+  assert.equal(await evaluate('document.querySelectorAll(".layer-wbv [data-selectable]").length'), 27);
+  assert.equal(await evaluate('document.querySelector("[data-learn-topic=map]").checked'), false);
+  await evaluate('document.querySelector("#wbv-20").dispatchEvent(new MouseEvent("click", { bubbles: true }))');
+  assert.equal(await read("#targetName"), "WBV Müritz");
+  assert.equal(await read("#targetDetail"), "Geschäftsstelle: Röbel");
+  await waitFor('document.querySelector("#targetMedia img")?.naturalWidth > 0');
+  assert.equal(await evaluate(`(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1060;
+    canvas.height = 730;
+    const context = canvas.getContext("2d");
+    context.drawImage(document.querySelector("#targetMedia img"), 0, 0, 1060, 730);
+    const [red, green, blue] = context.getImageData(547, 578, 1, 1).data;
+    return red === 9 && green === 89 && blue === 81;
+  })()`), true, "WBV Müritz is highlighted in its thumbnail");
+  await click('[data-learn-topic="map"]');
+  assert.equal(await evaluate('document.querySelector("[data-learn-topic=wbv]").checked'), false);
   await click('[data-learn-topic="city"]');
   assert.equal(await evaluate('document.querySelectorAll("[data-topic=city][data-selectable]").length'), 0);
 
@@ -282,10 +300,10 @@ try {
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".mapTarget.selected")).outlineStyle'), "none");
 
   await chooseMode("mix");
-  await configure(7);
+  await configure(8);
   await click("#start");
   const topics = new Set();
-  for (let step = 0; step < 7; step++) {
+  for (let step = 0; step < 8; step++) {
     assert.equal(await evaluate('new Set([...document.querySelectorAll("[data-selectable]")].map(node => node.dataset.topic)).size'), 1);
     const { topic, name } = await answerCurrent(step === 0);
     topics.add(topic);
@@ -309,9 +327,9 @@ try {
     assert.equal(await evaluate('localStorage.getItem("mvQuizHighscores")'), null);
     await click("#next");
   }
-  assert.equal(topics.size, 7);
-  assert.equal(await read("#finalScore"), "6");
-  assert.match(await read("#highscoreResult"), /6\/7/);
+  assert.equal(topics.size, 8);
+  assert.equal(await read("#finalScore"), "7");
+  assert.match(await read("#highscoreResult"), /7\/8/);
   await click("#retryMistakes");
   await answerCurrent();
   await click("#next");
@@ -418,7 +436,19 @@ try {
   })()`), [[192, 192], [512, 512]]);
   assert.equal(await active(), "learn");
   await checkNeighborContext();
-  assert.equal(await evaluate('JSON.parse(localStorage.mvQuizHighscores).records["mix:7"]'), 6);
+  assert.equal(await evaluate('JSON.parse(localStorage.mvQuizHighscores).records["mix:8"]'), 7);
+  await chooseMode("wbv");
+  await configure(27);
+  await click("#start");
+  assert.equal(await evaluate('document.querySelector(".layer-map").classList.contains("hidden")'), true);
+  const associations = new Set();
+  for (let step = 0; step < 27; step++) {
+    associations.add((await answerCurrent()).name);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await click("#next");
+  }
+  assert.equal(associations.size, 27);
+  assert.equal(await read("#finalScore"), "27");
   await chooseMode("photo");
   await click("#start");
   await waitFor('document.querySelector("#photoFrame img")?.naturalWidth > 0');

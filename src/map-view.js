@@ -3,7 +3,7 @@ import { LAYERS, MAP_TOPICS } from "./game.js";
 import { createMapZoom } from "./map-zoom.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const LAYER_ORDER = ["map", "island", "lake", "river", "nature", "city", "sight"];
+const LAYER_ORDER = ["map", "wbv", "island", "lake", "river", "nature", "city", "sight"];
 
 function svgNode(tag, attributes) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -56,12 +56,16 @@ function createNeighborContext() {
   return context;
 }
 
-function prepareMap(source) {
+function parseShapes(source) {
   const parsed = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
   if (parsed.localName !== "svg" || !parsed.hasAttribute("viewBox")) throw new Error("Invalid map");
+  return Array.from(parsed.children, shape => [shape.id, shape]);
+}
+
+function prepareMap(sources) {
   // Frame the source's 1060 × 730 canvas with enough room for the neighboring areas.
   const svg = svgNode("svg", { id: "mvMap", viewBox: "-85 -15 1220 810" });
-  const sourceShapes = new Map(Array.from(parsed.children, shape => [shape.id, shape]));
+  const sourceShapes = new Map(sources.flatMap(parseShapes));
   const layers = new Map();
   const targets = new Map();
   const sea = svgNode("text", { x: 340, y: 120, class: "seaLabel", "aria-hidden": "true" });
@@ -107,7 +111,7 @@ export function createMapView({ getState, onSelect, onReady }) {
       const learning = topic === "learn";
       const photoRevealed = topic === "photo" && Boolean(game?.answered || game?.finished);
       const visible = learning ? learnTopics[id].checked
-        : id === "map" || id === topic || (id === "sight" && photoRevealed);
+        : (id === "map" && topic !== "wbv") || id === topic || (id === "sight" && photoRevealed);
       const selectable = visible && (learning || id === topic || (id === "sight" && photoRevealed));
       layer.classList.toggle("hidden", !visible);
       for (const target of layer.children) {
@@ -127,9 +131,12 @@ export function createMapView({ getState, onSelect, onReady }) {
 
   async function loadMap() {
     try {
-      const response = await fetch("./data/map.svg", { signal: loading.signal });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      map = prepareMap(await response.text());
+      const sources = await Promise.all(["map", "wbv"].map(async name => {
+        const response = await fetch(`./data/${name}.svg`, { signal: loading.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.text();
+      }));
+      map = prepareMap(sources);
       if (loading.signal.aborted) return;
       host.replaceChildren(map.svg);
       zoom = createMapZoom({
@@ -154,7 +161,7 @@ export function createMapView({ getState, onSelect, onReady }) {
 
   function pointerTarget(event, fallback) {
     const topic = fallback.dataset.topic;
-    if (!event.detail || topic === "map") return fallback;
+    if (!event.detail || topic === "map" || topic === "wbv") return fallback;
     const matrix = map.svg.getScreenCTM();
     if (!matrix) return fallback;
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());

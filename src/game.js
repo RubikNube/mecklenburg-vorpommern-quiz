@@ -1,18 +1,19 @@
 import catalog from "./data/catalog.js";
+import wbv from "./data/wbv.js";
 
-export const LAYERS = catalog.layers;
+export const LAYERS = [...catalog.layers, wbv];
 export const MAP_TOPICS = Object.freeze(Object.fromEntries(LAYERS.map(layer => [
   layer.id, Object.freeze(layer.items.map(item => Object.freeze({
     ...item, code: item.id, seat: item.answer,
   }))),
 ])));
 export const TOPIC_LABELS = Object.freeze(Object.fromEntries(
-  catalog.modes.map(({ id, label }) => [id, label]),
+  [...catalog.modes, wbv].map(({ id, label }) => [id, label]),
 ));
 
 const REGIONS = MAP_TOPICS.map;
 const SIGHTS = MAP_TOPICS.sight;
-const MIX_TOPICS = catalog.modes.find(mode => mode.id === "mix").members;
+const MIX_TOPICS = [...catalog.modes.find(mode => mode.id === "mix").members, wbv.id];
 
 export function shuffle(items, random = Math.random) {
   const result = [...items];
@@ -62,7 +63,7 @@ function createMixedQuestions(count, random) {
 const STANDARD_COUNTS = [3, 5, 7, 10, 15, 20, 25, 30];
 
 export function getAllowedQuestionCounts(mode) {
-  if (mode === "mix") return [7, 10, 15, 20];
+  if (mode === "mix") return [7, 8, 10, 15, 20];
   const size = (mode === "seat" ? REGIONS : mode === "photo" ? SIGHTS : MAP_TOPICS[mode])?.length;
   if (!size) return [];
   return [...STANDARD_COUNTS.filter(count => count < size), size];
@@ -103,6 +104,7 @@ export function createRetryGame(completedGame, random = Math.random) {
 
 export function questionText(mode, target) {
   if (mode === "photo") return "Welche Sehenswürdigkeit siehst du?";
+  if (mode === "wbv") return `Wo liegt das Verbandsgebiet des ${target.name}?`;
   if (mode === "river") return `Wo fließt ${target.name}?`;
   if (mode === "seat") return `Wo ist der Verwaltungssitz von ${target.name}?`;
   return `Wo liegt ${target.name}?`;

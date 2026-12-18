@@ -19,18 +19,37 @@ function storage() {
   };
 }
 
-test("all 113 catalog entries match exactly one SVG target and image", async () => {
-  const svg = await readFile(new URL("../src/data/map.svg", import.meta.url), "utf8");
+test("all 140 catalog entries match exactly one SVG target and image", async () => {
+  const svg = (await Promise.all(["map", "wbv"].map(name =>
+    readFile(new URL(`../src/data/${name}.svg`, import.meta.url), "utf8")))).join("");
   const items = Object.values(MAP_TOPICS).flat();
   const ids = [...svg.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
-  assert.equal(items.length, 113);
+  assert.equal(items.length, 140);
   assert.equal(new Set(ids).size, items.length);
   assert.deepEqual(ids.sort(), items.map(item => item.code).sort());
   assert.equal(new Set(items.map(item => item.image)).size, items.length);
   await Promise.all(items.map(async item => {
+    if (item.code.startsWith("wbv-")) {
+      assert.equal(item.image, `wbv.svg#${item.code}`);
+      assert.ok(item.office);
+      assert.match(new URL(item.url).protocol, /^https?:$/);
+      return;
+    }
     assert.ok((await stat(new URL(`../assets/media/${item.image}`, import.meta.url))).size > 0);
     assert.equal(new URL(item.wikipedia_url).hostname, "de.wikipedia.org");
   }));
+});
+
+test("WBV covers the 27 official association numbers and supports corrections", () => {
+  assert.deepEqual(getAllowedQuestionCounts("wbv"), [3, 5, 7, 10, 15, 20, 25, 27]);
+  assert.deepEqual(MAP_TOPICS.wbv.map(item => item.code),
+    [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 27, 28, 30, 31]
+      .map(number => `wbv-${number}`));
+  const game = createCorrectionGame([{ topic: "wbv", code: "wbv-20" }]);
+  assert.equal(currentQuestion(game).name, "WBV Müritz");
+  answer(game, "wbv-17");
+  nextQuestion(game);
+  assert.equal(getMistakeReview(game)[0].question, "Wo liegt das Verbandsgebiet des WBV Müritz?");
 });
 
 test("each single-topic round has unique targets and offers the full pool", () => {
@@ -46,14 +65,15 @@ test("each single-topic round has unique targets and offers the full pool", () =
   }
 });
 
-test("MV-Mix balances all seven topics without repeating a target", () => {
+test("MV-Mix balances all eight topics without repeating a target", () => {
   for (const count of getAllowedQuestionCounts("mix")) {
     const round = createGame("mix", count, random);
     const topics = Object.groupBy(round.questions, item => questionTopic(round, item));
-    assert.deepEqual(Object.keys(topics).sort(), Object.keys(MAP_TOPICS).sort());
+    assert.equal(Object.keys(topics).length, Math.min(count, 8));
+    if (count >= 8) assert.deepEqual(Object.keys(topics).sort(), Object.keys(MAP_TOPICS).sort());
     assert.equal(new Set(round.questions.map(item => item.code)).size, count);
     for (const items of Object.values(topics)) {
-      assert.ok(items.length >= Math.floor(count / 7) && items.length <= Math.ceil(count / 7));
+      assert.ok(items.length >= Math.floor(count / 8) && items.length <= Math.ceil(count / 8));
     }
   }
 });
@@ -105,7 +125,7 @@ test("records are written only after round completion and exclude retries", () =
 test("stored map mistakes are shared with mix and kept separate from photo", () => {
   const memory = storage();
   const saved = createMistakes(() => memory);
-  const mixed = createGame("mix", 7, random);
+  const mixed = createGame("mix", 8, random);
   while (questionTopic(mixed) !== "sight") {
     answer(mixed, currentQuestion(mixed).code);
     saved.recordAnswer(mixed);

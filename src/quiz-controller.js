@@ -206,6 +206,8 @@ export function createQuizController() {
     });
   }
   for (const checkbox of Object.values(learnTopics)) events.on(checkbox, "change", () => {
+    if (checkbox.checked && checkbox === learnTopics.wbv) learnTopics.map.checked = false;
+    if (checkbox.checked && checkbox === learnTopics.map) learnTopics.wbv.checked = false;
     info.hide();
     settings.saveLearnTopics();
     render();
