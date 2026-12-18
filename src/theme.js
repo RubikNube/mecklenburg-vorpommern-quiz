@@ -12,7 +12,7 @@
   function applyTheme() {
     const dark = preference === "system" ? system.matches : preference === "dark";
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    chromeColor.content = dark ? "#101c1b" : "#f5f4ed";
+    chromeColor.content = dark ? "#091b35" : "#f3f7fc";
   }
 
   applyTheme();

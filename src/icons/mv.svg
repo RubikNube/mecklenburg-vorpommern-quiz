@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <title>MV Quiz</title>
+  <rect width="100" height="100" fill="#003d8f"/>
+  <path fill="#fff" d="M15 61V31H24L32 44L40 31H49V61H41V43L32 57L23 43V61Z
+                       M51 31H60L68 51L76 31H85L73 61H63Z"/>
+  <path fill="#fff" d="M0 68H100V80H0Z"/>
+  <path fill="#fc0" d="M0 72H100V76H0Z"/>
+  <path fill="#de2010" d="M0 80H100V100H0Z"/>
+</svg>

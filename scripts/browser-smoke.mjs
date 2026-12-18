@@ -405,6 +405,17 @@ try {
   serving = false;
   await navigate(true);
   await checkTheme("dark", "dark");
+  assert.equal(await evaluate('document.querySelector(".brand img").naturalWidth'), 192);
+  assert.deepEqual(await evaluate(`(async () => {
+    const url = document.querySelector('link[rel="manifest"]').href;
+    const manifest = await (await fetch(url)).json();
+    return Promise.all(manifest.icons.map(async icon => {
+      const image = new Image();
+      image.src = new URL(icon.src, url);
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }));
+  })()`), [[192, 192], [512, 512]]);
   assert.equal(await active(), "learn");
   await checkNeighborContext();
   assert.equal(await evaluate('JSON.parse(localStorage.mvQuizHighscores).records["mix:7"]'), 6);
