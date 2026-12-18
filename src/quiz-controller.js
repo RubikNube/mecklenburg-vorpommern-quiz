@@ -75,7 +75,45 @@ export function createQuizController() {
     }
   }
 
-  let selectedMode = modeInputs.find((input) => input.checked).value;
+  const quizLink = document.querySelector("#quizLink");
+  const copyButton = document.querySelector("#copyQuizLink");
+  const manualLink = document.querySelector("#manualQuizLink");
+  let copyTimer;
+  function quizHash(mode) {
+    return mode === "learn" || mode === "correction" ? "" : `#quiz=${mode}`;
+  }
+
+  function linkedMode() {
+    return modeInputs.find(input => location.hash && quizHash(input.value) === location.hash)?.value ?? "learn";
+  }
+
+  function clearCopyFeedback() {
+    window.clearTimeout(copyTimer);
+    copyButton.textContent = "Link kopieren";
+    manualLink.hidden = true;
+    manualLink.value = "";
+  }
+
+  events.on(copyButton, "click", async () => {
+    const hash = quizHash(selectedMode);
+    if (!hash) return;
+    const url = new URL(location.pathname, location.href);
+    url.hash = hash;
+    clearCopyFeedback();
+    try {
+      await navigator.clipboard.writeText(url.href);
+      if (hash !== quizHash(selectedMode)) return;
+      copyButton.textContent = "Link kopiert!";
+      copyTimer = window.setTimeout(clearCopyFeedback, 2000);
+    } catch {
+      if (hash !== quizHash(selectedMode)) return;
+      manualLink.value = url.href;
+      manualLink.hidden = false;
+      manualLink.select();
+    }
+  });
+
+  let selectedMode = linkedMode();
   let roundRecord = null;
   let game = null;
   let practiceSource = null;
@@ -104,6 +142,9 @@ export function createQuizController() {
   }
 
   function resetMode() {
+    modeInputs.find(input => input.value === selectedMode).checked = true;
+    clearCopyFeedback();
+    quizLink.hidden = !quizHash(selectedMode);
     elements.resetRecordsStatus.textContent = "";
     info.hide();
     map.resetZoom();
@@ -194,6 +235,12 @@ export function createQuizController() {
     elements.question.scrollIntoView({ block: "nearest" });
   });
 
+  events.on(window, "hashchange", () => {
+    selectedMode = linkedMode();
+    resetMode();
+    if (elements.topicDialog.open) elements.topicDialog.close();
+  });
+
   for (const input of modeInputs) {
     events.on(input, "click", () => {
       if (elements.topicDialog.open && selectedMode === input.value) elements.topicDialog.close();
@@ -201,6 +248,8 @@ export function createQuizController() {
     events.on(input, "change", () => {
       if (!input.checked || selectedMode === input.value) return;
       selectedMode = input.value;
+      const hash = quizHash(selectedMode);
+      if (hash !== location.hash) history.pushState(null, "", location.pathname + location.search + hash);
       resetMode();
       if (elements.topicDialog.open) elements.topicDialog.close();
     });
@@ -258,6 +307,6 @@ export function createQuizController() {
 
   resetMode();
   map.loadMap();
-  return { startGame, advance, submit, destroy() { events.destroy(); cancelAdvance(); layout.destroy(); map.destroy(); info.destroy(); settings.destroy(); view.destroy(); } };
+  return { startGame, advance, submit, destroy() { events.destroy(); clearCopyFeedback(); cancelAdvance(); layout.destroy(); map.destroy(); info.destroy(); settings.destroy(); view.destroy(); } };
 
 }

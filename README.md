@@ -12,6 +12,12 @@ Oben im Menü wählst du das Farbschema **System**, **Hell** oder **Dunkel**. St
 
 Das Quiz speichert Rekorde pro Thema und Fragenanzahl. Deine Rekorde, offenen Fragen und gewählten Kartenebenen liegen im Browser.
 
+## Quiz teilen
+
+Wähle ein Quizthema und drücke **Link kopieren**. Du kannst auch die Adresse aus dem Browser teilen. Mit `#quiz=wbv` am Ende der Adresse öffnet sich zum Beispiel [Wasser- und Bodenverbände](http://localhost:8000/#quiz=wbv) mit sieben Fragen. Die Runde beginnt erst mit **Quiz starten**.
+
+Der Link enthält nur das Thema. Deine Fragenanzahl, Rekorde und Fehler bleiben bei dir. Für **Lernen** und **Fehler korrigieren** gibt es keinen eigenen Quiz-Link.
+
 ## Lokal starten
 
 Du brauchst Node.js ab Version 22 und Python 3. Das Quiz hat keine npm-Abhängigkeiten.

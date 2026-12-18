@@ -119,9 +119,9 @@ try {
     throw new Error(`Timed out: ${expression}`);
   }
 
-  async function navigate(reload = false) {
+  async function navigate(reload = false, url = app) {
     const pageLoaded = new Promise(resolve => { loaded = resolve; });
-    await (reload ? command("Page.reload") : command("Page.navigate", { url: app }));
+    await (reload ? command("Page.reload") : command("Page.navigate", { url }));
     await Promise.race([pageLoaded, delay(10_000, undefined, { ref: false }).then(() => { throw new Error("Page did not load"); })]);
     loaded = undefined;
     await waitFor('document.querySelector("#mvMap") && !document.querySelector("#mapHost").hasAttribute("aria-busy")');
@@ -229,7 +229,29 @@ try {
   await command("Page.enable");
   await command("Network.enable");
   await command("Emulation.setDeviceMetricsOverride", { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
-  await navigate();
+  await navigate(false, app + "#quiz=wbv");
+  assert.equal(await active(), "wbv");
+  assert.equal(await read("#launchDetails"), "7 Fragen");
+  assert.equal(await read("#launchTopicButton"), "Quiz starten");
+  assert.equal(await read("#round"), "–");
+  await configure(27);
+  await evaluate('navigator.clipboard.writeText = async url => { window.copied = url; }');
+  await click("#copyQuizLink");
+  assert.equal(await evaluate("window.copied"), app + "#quiz=wbv");
+  assert.equal(await read("#copyQuizLink"), "Link kopiert!");
+  await chooseMode("mix");
+  assert.equal(await evaluate("location.hash"), "#quiz=mix");
+  await evaluate("history.back()");
+  await waitFor('document.querySelector("#launchTopic").textContent.includes("Bodenverbände")');
+  assert.equal(await active(), "wbv");
+  await evaluate("history.forward()");
+  await waitFor('document.querySelector("#launchTopic").textContent === "MV-Mix"');
+  await evaluate('location.hash = "quiz=invalid"');
+  await waitFor('document.querySelector("#launchTopic").textContent === "Lernen"');
+  assert.equal(await evaluate('document.querySelector("#quizLink").hidden'), true);
+  await chooseMode("map");
+  await chooseMode("learn");
+  assert.equal(await evaluate("location.hash"), "");
   await waitFor('navigator.serviceWorker.controller');
   const oldStylesheet = 'getComputedStyle(document.documentElement).getPropertyValue("--old-map-outline").trim() === "1"';
   assert.equal(await evaluate(oldStylesheet), true);
@@ -367,10 +389,14 @@ try {
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await command("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   await navigate(true);
+  assert.equal(await active(), "photo");
+  await chooseMode("learn");
   await checkNeighborContext();
   assert.equal(await evaluate('document.querySelector("[data-learn-topic=city]").checked'), false);
   assert.match(await read("#mode-correction-best"), /2 offene/);
   await chooseMode("correction");
+  assert.equal(await evaluate("location.hash"), "");
+  assert.equal(await evaluate('document.querySelector("#quizLink").hidden'), true);
   await click("#start");
   await evaluate('document.querySelector("#autoNext").checked = false');
   for (let index = 0; index < 2; index++) {
@@ -434,10 +460,16 @@ try {
       return [image.naturalWidth, image.naturalHeight];
     }));
   })()`), [[192, 192], [512, 512]]);
-  assert.equal(await active(), "learn");
+  assert.equal(await active(), "island");
+  assert.equal(await read("#launchDetails"), "7 Fragen");
   await checkNeighborContext();
   assert.equal(await evaluate('JSON.parse(localStorage.mvQuizHighscores).records["mix:8"]'), 7);
   await chooseMode("wbv");
+  await evaluate('navigator.clipboard.writeText = async () => { throw new Error("Blocked"); }');
+  await click("#copyQuizLink");
+  assert.equal(await evaluate('document.querySelector("#manualQuizLink").value'), app + "#quiz=wbv");
+  assert.equal(await evaluate('document.querySelector("#manualQuizLink").checkVisibility()'), true);
+  assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
   await configure(27);
   await click("#start");
   assert.equal(await evaluate('document.querySelector(".layer-map").classList.contains("hidden")'), true);

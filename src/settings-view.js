@@ -37,6 +37,7 @@ export function createSettingsView({ updateWorkspaceTop, getState, highscores, o
   function compactTopicSelection() {
     if (elements.topicDialogContent.contains(elements.modeCards)) return;
     elements.topicDialogContent.append(elements.modeCards);
+    elements.topicSwitcher.append(document.querySelector("#quizLink"));
     elements.topicLaunch.classList.add("hidden");
     document.querySelector("#intro").classList.add("hidden");
     elements.topicSwitcher.classList.remove("hidden");
