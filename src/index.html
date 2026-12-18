@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4ed" />
+    <title>Mecklenburg-Vorpommern Quiz</title>
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="topbar">
+        <div class="brand">
+          <img src="icons/icon-192.png" alt="" width="42" height="42" />
+          <span>MV Quiz</span>
+        </div>
+        <div class="pwaTools">
+          <span id="offlineStatus" role="status" aria-live="polite"></span>
+          <button id="installApp" class="secondary" type="button" hidden>App installieren</button>
+        </div>
+      </header>
+
+      <section id="intro" class="intro" aria-labelledby="pageTitle">
+        <div class="intro__copy">
+          <h1 id="pageTitle">Mecklenburg-<wbr>Vorpommern</h1>
+          <p>Wie gut kennst du das Land zwischen Ostsee und Seenplatte? Erkunde die Karte oder finde es im Quiz heraus.</p>
+        </div>
+        <img src="assets/media/sight-schweriner-schloss.jpg" alt="Schweriner Schloss am Wasser" fetchpriority="high" />
+      </section>
+
+      <div id="topicLaunch" class="topicLaunch">
+        <div class="topicLaunch__summary" aria-live="polite">
+          <strong id="launchTopic">Lernen</strong>
+          <span id="launchDetails">Ohne Wertung</span>
+        </div>
+        <button id="launchTopicButton" type="button" aria-describedby="launchTopic launchDetails">Karte erkunden</button>
+      </div>
+
+      <fieldset id="modeCards" class="modeCards">
+        <legend id="modeCardsTitle">Thema wählen</legend>
+        <div class="modeGrid">
+          <label class="modeCard">
+            <input type="radio" name="mode" value="learn" aria-labelledby="mode-learn-title" aria-describedby="mode-learn-description mode-learn-best" checked />
+            <img class="modeCard__thumbnail" src="assets/media/island-hiddensee.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-learn-title" class="modeCard__title">Lernen</strong>
+              <span id="mode-learn-description" class="modeCard__description">Alle Themen auf der Karte erkunden.</span>
+              <span id="mode-learn-best" class="modeCard__best" data-mode-best="learn">Ohne Wertung</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="mix" aria-labelledby="mode-mix-title" aria-describedby="mode-mix-description mode-mix-best" />
+            <img class="modeCard__thumbnail" src="assets/media/sight-leuchtturm-warnemuende.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-mix-title" class="modeCard__title">MV-Mix</strong>
+              <span id="mode-mix-description" class="modeCard__description">Sieben Kartenthemen in einer Runde.</span>
+              <span id="mode-mix-best" class="modeCard__best" data-mode-best="mix">Dein Rekord: noch keiner · 10 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="map" aria-labelledby="mode-map-title" aria-describedby="mode-map-description mode-map-best" />
+            <img class="modeCard__thumbnail" src="assets/media/map-schwerin.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-map-title" class="modeCard__title">Landkreise und kreisfreie Städte</strong>
+              <span id="mode-map-description" class="modeCard__description">Sechs Landkreise, zwei kreisfreie Städte.</span>
+              <span id="mode-map-best" class="modeCard__best" data-mode-best="map">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="seat" aria-labelledby="mode-seat-title" aria-describedby="mode-seat-description mode-seat-best" />
+            <img class="modeCard__thumbnail modeCard__thumbnail--coat" src="assets/media/city-schwerin.png" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-seat-title" class="modeCard__title">Verwaltungssitze</strong>
+              <span id="mode-seat-description" class="modeCard__description">Verwaltungssitze den Gebieten zuordnen.</span>
+              <span id="mode-seat-best" class="modeCard__best" data-mode-best="seat">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="city" aria-labelledby="mode-city-title" aria-describedby="mode-city-description mode-city-best" />
+            <img class="modeCard__thumbnail modeCard__thumbnail--coat" src="assets/media/city-rostock.png" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-city-title" class="modeCard__title">Städte</strong>
+              <span id="mode-city-description" class="modeCard__description">25 Städte auf der Karte finden.</span>
+              <span id="mode-city-best" class="modeCard__best" data-mode-best="city">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="island" aria-labelledby="mode-island-title" aria-describedby="mode-island-description mode-island-best" />
+            <img class="modeCard__thumbnail" src="assets/media/island-ruegen.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-island-title" class="modeCard__title">Inseln</strong>
+              <span id="mode-island-description" class="modeCard__description">Zehn Inseln vor der Küste finden.</span>
+              <span id="mode-island-best" class="modeCard__best" data-mode-best="island">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="lake" aria-labelledby="mode-lake-title" aria-describedby="mode-lake-description mode-lake-best" />
+            <img class="modeCard__thumbnail" src="assets/media/lake-mueritz.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-lake-title" class="modeCard__title">Seen</strong>
+              <span id="mode-lake-description" class="modeCard__description">20 Seen an ihrer Lage erkennen.</span>
+              <span id="mode-lake-best" class="modeCard__best" data-mode-best="lake">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="river" aria-labelledby="mode-river-title" aria-describedby="mode-river-description mode-river-best" />
+            <img class="modeCard__thumbnail" src="assets/media/river-peene.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-river-title" class="modeCard__title">Flüsse</strong>
+              <span id="mode-river-description" class="modeCard__description">15 Flüsse an ihrem Verlauf erkennen.</span>
+              <span id="mode-river-best" class="modeCard__best" data-mode-best="river">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="nature" aria-labelledby="mode-nature-title" aria-describedby="mode-nature-description mode-nature-best" />
+            <img class="modeCard__thumbnail" src="assets/media/nature-nationalpark-jasmund.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-nature-title" class="modeCard__title">Schutzgebiete</strong>
+              <span id="mode-nature-description" class="modeCard__description">15 Parks und Schutzgebiete entdecken.</span>
+              <span id="mode-nature-best" class="modeCard__best" data-mode-best="nature">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="sight" aria-labelledby="mode-sight-title" aria-describedby="mode-sight-description mode-sight-best" />
+            <img class="modeCard__thumbnail" src="assets/media/sight-schweriner-schloss.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-sight-title" class="modeCard__title">Sehenswürdigkeiten</strong>
+              <span id="mode-sight-description" class="modeCard__description">20 Bauwerke und Naturziele finden.</span>
+              <span id="mode-sight-best" class="modeCard__best" data-mode-best="sight">Dein Rekord: noch keiner · 7 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="photo" aria-labelledby="mode-photo-title" aria-describedby="mode-photo-description mode-photo-best" />
+            <img class="modeCard__thumbnail" src="assets/media/sight-seebruecke-sellin.jpg" alt="" width="60" height="60" loading="lazy" />
+            <span class="modeCard__content">
+              <strong id="mode-photo-title" class="modeCard__title">Bilderquiz</strong>
+              <span id="mode-photo-description" class="modeCard__description">Sehenswürdigkeiten auf Fotos erkennen.</span>
+              <span id="mode-photo-best" class="modeCard__best" data-mode-best="photo">Dein Rekord: noch keiner · 10 Fragen</span>
+            </span>
+          </label>
+          <label class="modeCard">
+            <input type="radio" name="mode" value="correction" aria-labelledby="mode-correction-title" aria-describedby="mode-correction-description mode-correction-best" />
+            <span class="modeCard__thumbnail modeCard__symbol" aria-hidden="true">↻</span>
+            <span class="modeCard__content">
+              <strong id="mode-correction-title" class="modeCard__title">Fehler korrigieren</strong>
+              <span id="mode-correction-description" class="modeCard__description">Gespeicherte Fehler gezielt üben.</span>
+              <span id="mode-correction-best" class="modeCard__best">0 offene Fragen</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="workspace">
+        <div class="sidebar">
+          <details id="settings" class="prompt settings" open>
+            <summary>Einstellungen</summary>
+            <div id="topicSwitcher" class="topicSwitcher hidden">
+              <span class="topicSwitcher__label">Thema</span>
+              <strong id="currentTopic">Lernen</strong>
+              <button id="changeTopic" type="button" class="secondary" aria-haspopup="dialog" aria-controls="topicDialog">Thema wechseln</button>
+            </div>
+            <div class="controls">
+              <label id="countLabel" for="count">Fragen
+                <select id="count"></select>
+              </label>
+              <label id="autoLabel" class="check" for="autoNext">
+                <input id="autoNext" type="checkbox" checked /> Automatisch weiter
+              </label>
+            </div>
+
+            <div id="highscores" class="highscores hidden">
+              <p id="personalBest" tabindex="-1" aria-live="polite"></p>
+              <p id="highscoreStorage" class="highscoreStorage"></p>
+              <button id="resetRecords" class="secondary" type="button" aria-haspopup="dialog" aria-controls="resetRecordsDialog" aria-describedby="resetRecordsHint" disabled>Rekorde zurücksetzen…</button>
+              <p id="resetRecordsHint" class="highscoreStorage hidden">Nach der Runde verfügbar.</p>
+              <p id="resetRecordsStatus" role="status"></p>
+            </div>
+
+            <div id="mistakeHelp" class="hidden">
+              <p>Beantworte jede Frage in zwei Runden hintereinander richtig, um sie abzuschließen. Pro Runde übst du bis zu zehn Fragen.</p>
+            </div>
+            <p id="mistakeStorage" class="highscoreStorage"></p>
+            <fieldset id="learnTopics" class="learnTopics hidden">
+              <legend>Themen in Lernen</legend>
+              <label><input type="checkbox" data-learn-topic="map" checked /> Landkreise und kreisfreie Städte</label>
+              <label><input type="checkbox" data-learn-topic="city" checked /> Städte</label>
+              <label><input type="checkbox" data-learn-topic="island" checked /> Inseln</label>
+              <label><input type="checkbox" data-learn-topic="lake" checked /> Seen</label>
+              <label><input type="checkbox" data-learn-topic="river" checked /> Flüsse</label>
+              <label><input type="checkbox" data-learn-topic="nature" checked /> Schutzgebiete</label>
+              <label><input type="checkbox" data-learn-topic="sight" checked /> Sehenswürdigkeiten</label>
+            </fieldset>
+
+          </details>
+
+          <section class="questionBar" aria-label="Aufgabe und Fortschritt">
+            <p id="practiceLabel" class="practiceLabel hidden">Fehler üben · Übungsrunde – ohne Rekordwertung</p>
+            <p id="questionTopic" class="questionTopic"></p>
+            <div id="question" class="question" tabindex="-1" aria-live="polite"></div>
+            <div id="stats" class="stats" aria-live="polite">
+              <span>Frage <strong id="round">–</strong>/<strong id="totalRounds">7</strong></span>
+              <span>Punkte <strong id="score">0</strong></span>
+            </div>
+            <progress id="quizProgress" value="0" max="7" aria-labelledby="progressLabel"></progress>
+            <span id="progressLabel" class="progressLabel">0 von 7 Fragen beantwortet</span>
+            <p id="correctionProgress" class="practiceLabel" role="status"></p>
+            <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+            <div id="correctionActions" class="correctionActions hidden">
+              <button type="button" class="secondary" data-compare="selected">Deine Auswahl ansehen</button>
+              <button type="button" class="secondary" data-compare="correct">Richtige Antwort ansehen</button>
+            </div>
+            <div class="questionActions">
+              <button id="next" type="button" class="secondary hidden">Weiter</button>
+            </div>
+          </section>
+
+          <section id="quizControls" class="prompt quizControls" aria-label="Quizantwort und Aktionen">
+            <div id="photoQuestion" class="photoQuestion hidden">
+              <div id="photoFrame"></div>
+              <p id="photoStatus" role="status"></p>
+              <button id="retryPhoto" type="button" class="secondary" hidden>Bild erneut laden</button>
+              <a href="assets/QUELLEN.txt" target="_blank" rel="noopener noreferrer">Bildnachweise und Lizenzen ↗</a>
+            </div>
+            <div id="options" class="options hidden" aria-label="Antwortmöglichkeiten"></div>
+
+            <div class="actions">
+              <button id="start" type="button">Start</button>
+              <button id="restart" type="button" class="secondary hidden">Neustart</button>
+            </div>
+          </section>
+
+          <div id="infoPanel" class="infoPanel" aria-label="Informationen zum Kartenort">
+            <section id="targetInfo" class="targetInfo hidden" aria-labelledby="targetName">
+              <div id="targetMedia" class="targetMedia"></div>
+              <div class="targetCopy" aria-live="polite">
+                <h2 id="targetName"></h2>
+                <p id="targetDetail" hidden></p>
+                <p id="targetFact"></p>
+                <a id="targetWikipedia" target="_blank" rel="noopener noreferrer">Mehr auf Wikipedia ↗</a>
+              </div>
+              <button id="closeTargetInfo" type="button" class="infoClose secondary" aria-label="Informationen schließen">×</button>
+            </section>
+          </div>
+          <section id="result" class="result hidden" aria-live="polite">
+            <h2 id="resultTitle" tabindex="-1">Quiz beendet</h2>
+            <p>Du hast <strong id="finalScore">0</strong> von <strong id="finalTotal">7</strong> Fragen richtig beantwortet.</p>
+            <p id="highscoreResult"></p>
+            <p id="correctionSummary"></p>
+            <h3 id="reviewTitle">Deine Fehler</h3>
+            <ol id="mistakeReview" class="mistakeReview"></ol>
+            <p id="reviewSuccess" class="hidden"></p>
+            <div class="actions">
+              <button id="retryMistakes" type="button" class="hidden">Fehler wiederholen</button>
+              <button id="newRound" type="button" class="secondary">Neue Runde</button>
+            </div>
+          </section>
+        </div>
+
+        <section class="mapWrap" aria-label="Karte von Mecklenburg-Vorpommern">
+          <div class="mapHeader">
+            <h2>Karte</h2>
+            <div class="mapToolbar" role="group" aria-label="Kartenzoom">
+              <button id="mapZoomOut" type="button" class="secondary" aria-label="Karte verkleinern" aria-controls="mapHost" disabled>−</button>
+              <output id="mapZoomPercentage" aria-label="Kartenvergrößerung" aria-live="off">100 %</output>
+              <button id="mapZoomIn" type="button" class="secondary" aria-label="Karte vergrößern" aria-controls="mapHost" disabled>+</button>
+              <button id="mapZoomReset" type="button" class="secondary" aria-label="Gesamte Karte anzeigen" aria-controls="mapHost" disabled>Zurücksetzen</button>
+            </div>
+          </div>
+          <p id="mapKeyboardHint" class="srOnly">Tastatur: Plus und Minus zum Zoomen, Pfeiltasten zum Verschieben, Pos1 zum Zurücksetzen.</p>
+          <div id="mapHost" class="mapHost" role="group" tabindex="0" aria-label="Karte von Mecklenburg-Vorpommern" aria-describedby="mapKeyboardHint" aria-busy="true"><p>Karte wird geladen …</p></div>
+          <details class="mapHelp">
+            <summary>Kartenhilfe</summary>
+            <p>Mit dem Mausrad oder zwei Fingern zoomen. Zum Verschieben die vergrößerte Karte ziehen.</p>
+          </details>
+        </section>
+
+      </div>
+
+      <footer class="footer">
+        <span>©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert) · Gewässer © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (ODbL)</span>
+        <a href="assets/QUELLEN.txt" target="_blank" rel="noopener noreferrer">Quellen und Bildnachweise ↗</a>
+      </footer>
+    </main>
+    <dialog id="topicDialog" class="topicDialog" aria-labelledby="modeCardsTitle">
+      <div class="topicDialog__actions">
+        <button id="closeTopics" type="button" class="secondary">Schließen</button>
+      </div>
+      <div id="topicDialogContent"></div>
+    </dialog>
+    <dialog id="resetRecordsDialog" class="resetRecordsDialog" aria-labelledby="resetRecordsTitle" aria-describedby="resetRecordsDescription">
+      <form id="resetRecordsForm">
+        <h2 id="resetRecordsTitle">Rekorde zurücksetzen?</h2>
+        <fieldset>
+          <legend>Welche Rekorde möchtest du zurücksetzen?</legend>
+          <label><input id="resetSelectedRecord" type="radio" name="resetScope" value="selected" checked /> <span id="resetSelectedLabel"></span></label>
+          <label><input id="resetAllRecords" type="radio" name="resetScope" value="all" /> Alle Rekorde</label>
+        </fieldset>
+        <p id="resetRecordsDescription"></p>
+        <p>Das Zurücksetzen kann nicht rückgängig gemacht werden.</p>
+        <p id="resetRecordsError" role="alert"></p>
+        <div class="actions">
+          <button id="cancelResetRecords" class="secondary" type="button" autofocus>Abbrechen</button>
+          <button type="submit">Zurücksetzen</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="app.js"></script>
+    <script type="module" src="pwa.js"></script>
+  </body>
+</html>

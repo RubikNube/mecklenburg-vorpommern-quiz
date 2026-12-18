@@ -1,0 +1,14 @@
+{
+  "name": "mecklenburg-vorpommern-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kartenquiz und Lernspiel für Mecklenburg-Vorpommern",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "serve:dist": "python3 -m http.server 8000 --directory dist",
+    "test:browser": "node scripts/browser-smoke.mjs"
+  },
+  "license": "GPL-3.0-or-later"
+}

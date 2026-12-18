@@ -1,0 +1,343 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createReadStream } from "node:fs";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, resolve, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+const types = {
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+  ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png",
+  ".webmanifest": "application/manifest+json", ".txt": "text/plain",
+};
+let blockPhotos = false;
+let serving = true;
+let oldBuild = true;
+const server = createServer(async (request, response) => {
+  const relative = new URL(request.url, "http://localhost").pathname.replace(/^\/mv-quiz\//, "");
+  const filename = resolve(dist, relative || "index.html");
+  if (!serving || !filename.startsWith(dist.endsWith(sep) ? dist : dist + sep)
+    || (blockPhotos && relative.startsWith("assets/media/sight-"))) {
+    response.writeHead(404).end();
+    return;
+  }
+  const status = await stat(filename).catch(() => null);
+  if (!status?.isFile()) {
+    response.writeHead(404).end();
+    return;
+  }
+  response.writeHead(200, {
+    "Content-Type": types[extname(filename)] ?? "application/octet-stream",
+    "Cache-Control": "no-store",
+  });
+  if (oldBuild && relative === "sw.js") {
+    const worker = await readFile(filename, "utf8");
+    response.end(worker.replace(/const VERSION = "[^"]+"/, 'const VERSION = "previous-build"')
+      .replace("await self.skipWaiting();", ""));
+    return;
+  }
+  if (oldBuild && relative === "styles.css") {
+    const css = await readFile(filename, "utf8");
+    response.end(css + "\n:root { --old-map-outline: 1; } .mapTarget:focus-visible { outline: 2px solid #876025; }");
+    return;
+  }
+  createReadStream(filename).pipe(response);
+});
+await new Promise((resolveListen, rejectListen) => {
+  server.once("error", rejectListen);
+  server.listen(0, "127.0.0.1", resolveListen);
+});
+const app = `http://127.0.0.1:${server.address().port}/mv-quiz/`;
+const profile = await mkdtemp(join(tmpdir(), "mvquiz-chromium-"));
+const browser = spawn(process.env.CHROMIUM ?? "chromium", [
+  "--headless", "--no-first-run", "--no-default-browser-check",
+  "--disable-background-networking", "--disable-dev-shm-usage",
+  "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
+], { stdio: ["ignore", "ignore", "pipe"] });
+let browserErrors = "";
+browser.stderr.on("data", data => { browserErrors += data; });
+browser.on("error", error => { browserErrors += error.message; });
+
+let socket;
+try {
+  const debugPortFile = join(profile, "DevToolsActivePort");
+  let port;
+  for (let attempt = 0; attempt < 100 && !port; attempt++) {
+    port = (await readFile(debugPortFile, "utf8").catch(() => "")).split("\n")[0];
+    if (!port) await delay(50);
+  }
+  assert.ok(port, `Chromium failed to start.\n${browserErrors}`);
+  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  socket = new WebSocket(pages.find(target => target.type === "page").webSocketDebuggerUrl);
+  await new Promise((ready, fail) => {
+    socket.addEventListener("open", ready, { once: true });
+    socket.addEventListener("error", fail, { once: true });
+  });
+
+  let nextId = 0;
+  const pending = new Map();
+  const exceptions = [];
+  let loaded;
+  socket.addEventListener("message", event => {
+    const message = JSON.parse(event.data);
+    if (message.id) {
+      const request = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) request.reject(new Error(message.error.message));
+      else request.resolve(message.result);
+    }
+    if (message.method === "Page.loadEventFired") loaded?.();
+    if (message.method === "Runtime.exceptionThrown") {
+      const { exceptionDetails } = message.params;
+      exceptions.push(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    }
+  });
+
+  function command(method, params = {}) {
+    const id = ++nextId;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async function evaluate(expression) {
+    const result = await command("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  }
+
+  async function waitFor(expression) {
+    for (let attempt = 0; attempt < 180; attempt++) {
+      if (await evaluate(expression)) return;
+      await delay(50);
+    }
+    throw new Error(`Timed out: ${expression}`);
+  }
+
+  async function navigate(reload = false) {
+    const pageLoaded = new Promise(resolve => { loaded = resolve; });
+    await (reload ? command("Page.reload") : command("Page.navigate", { url: app }));
+    await Promise.race([pageLoaded, delay(10_000, undefined, { ref: false }).then(() => { throw new Error("Page did not load"); })]);
+    loaded = undefined;
+    await waitFor('document.querySelector("#mvMap") && !document.querySelector("#mapHost").hasAttribute("aria-busy")');
+  }
+
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const read = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent.trim()`);
+  const active = () => evaluate('document.querySelector("input[name=mode]:checked").value');
+
+  async function chooseMode(mode) {
+    if (await evaluate('!document.querySelector("#topicSwitcher").classList.contains("hidden")')) {
+      await evaluate('document.querySelector("#settings").open = true');
+      await click("#changeTopic");
+    }
+    await click(`input[name=mode][value="${mode}"]`);
+    assert.equal(await active(), mode);
+    assert.equal(await evaluate('document.querySelector("#topicDialog").open'), false);
+  }
+
+  async function configure(count) {
+    await evaluate(`document.querySelector("#count").value = "${count}";
+      document.querySelector("#count").dispatchEvent(new Event("change"));
+      document.querySelector("#autoNext").checked = false;`);
+  }
+
+  async function answerCurrent(wrong = false) {
+    const info = await evaluate(`(async () => {
+      const { MAP_TOPICS, TOPIC_LABELS } = await import("./game.js");
+      const label = document.querySelector("#questionTopic").textContent;
+      const topic = Object.keys(TOPIC_LABELS).find(key => TOPIC_LABELS[key] === label)
+        ?? document.querySelector("input[name=mode]:checked").value;
+      const name = document.querySelector("#question strong")?.textContent;
+      const options = [...document.querySelectorAll("#options button")];
+      if (topic === "photo") {
+        const image = document.querySelector("#photoFrame img").src.split("/").at(-1);
+        const item = MAP_TOPICS.sight.find(item => item.image === image);
+        options.find(button => (button.dataset.code === item.code) !== ${wrong}).click();
+        return { topic, name: item.name };
+      }
+      const pool = MAP_TOPICS[topic === "seat" ? "map" : topic];
+      const item = pool.find(item => item.name === name);
+      if (topic === "seat") {
+        if (document.querySelector(".mapTarget.selected")?.dataset.code !== item.code) throw Error("Seat area is unmarked");
+        options.find(button => (button.dataset.code === item.code) !== ${wrong}).click();
+      } else {
+        const selected = pool.find(candidate => (candidate.code === item.code) !== ${wrong});
+        const node = document.querySelector('[data-selectable][data-code="' + selected.code + '"]');
+        node.focus({ preventScroll: true });
+        return { topic, name, key: true };
+      }
+      return { topic, name };
+    })()`);
+    if (info.key) {
+      await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter" });
+      await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter" });
+    }
+    assert.match(await read("#feedback"), wrong ? /Deine Antwort:.*Richtige Antwort:/ : /Richtig!/);
+    return info;
+  }
+
+  await command("Runtime.enable");
+  await command("Page.enable");
+  await command("Network.enable");
+  await command("Emulation.setDeviceMetricsOverride", { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+  await navigate();
+  await waitFor('navigator.serviceWorker.controller');
+  const oldStylesheet = 'getComputedStyle(document.documentElement).getPropertyValue("--old-map-outline").trim() === "1"';
+  assert.equal(await evaluate(oldStylesheet), true);
+  oldBuild = false;
+  await evaluate('navigator.serviceWorker.addEventListener("controllerchange", () => { window.quizWorkerUpdated = true; }, { once: true })');
+  await evaluate("navigator.serviceWorker.ready.then(registration => registration.update()).then(() => true)");
+  await waitFor("window.quizWorkerUpdated");
+  await navigate(true);
+  assert.equal(await evaluate(oldStylesheet), false);
+  assert.equal(await active(), "learn");
+  assert.equal(await evaluate('document.querySelectorAll("[data-selectable]").length'), 113);
+  await click('[data-learn-topic="city"]');
+  assert.equal(await evaluate('document.querySelectorAll("[data-topic=city][data-selectable]").length'), 0);
+
+  await chooseMode("city");
+  const marker = await evaluate(`(() => {
+    const shape = document.querySelector("#city-rostock");
+    shape.closest("svg").scrollIntoView({ block: "center" });
+    const { x, y } = new DOMPoint(shape.cx.baseVal.value, shape.cy.baseVal.value).matrixTransform(shape.getScreenCTM());
+    return { x, y };
+  })()`);
+  await command("Input.dispatchMouseEvent", { ...marker, type: "mousePressed", button: "left", clickCount: 1 });
+  await command("Input.dispatchMouseEvent", { ...marker, type: "mouseReleased", button: "left", clickCount: 1 });
+  assert.equal(await read("#targetName"), "Rostock");
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".mapTarget.selected")).outlineStyle'), "none");
+
+  await chooseMode("mix");
+  await configure(7);
+  await click("#start");
+  const topics = new Set();
+  for (let step = 0; step < 7; step++) {
+    assert.equal(await evaluate('new Set([...document.querySelectorAll("[data-selectable]")].map(node => node.dataset.topic)).size'), 1);
+    const { topic, name } = await answerCurrent(step === 0);
+    topics.add(topic);
+    assert.equal(await read("#targetName"), name);
+    if (step === 0) {
+      assert.equal(await evaluate('document.querySelectorAll(".mapTarget.correct, .mapTarget.wrong").length'), 2);
+      assert.equal(await evaluate(`(() => {
+        const target = document.activeElement;
+        const shape = getComputedStyle(target.firstElementChild);
+        const focusedWidth = target.matches(".target-line") ? "7px" : "3px";
+        return target.matches(".mapTarget:focus-visible")
+          && getComputedStyle(target).outlineStyle === "none"
+          && shape.filter === "none"
+          && shape.strokeWidth === focusedWidth;
+      })()`), true);
+      await click('[data-compare="selected"]');
+      assert.notEqual(await read("#targetName"), name);
+      await click('[data-compare="correct"]');
+      assert.equal(await read("#targetName"), name);
+    }
+    assert.equal(await evaluate('localStorage.getItem("mvQuizHighscores")'), null);
+    await click("#next");
+  }
+  assert.equal(topics.size, 7);
+  assert.equal(await read("#finalScore"), "6");
+  assert.match(await read("#highscoreResult"), /6\/7/);
+  await click("#retryMistakes");
+  await answerCurrent();
+  await click("#next");
+  assert.match(await read("#reviewSuccess"), /Alle Fehler geschafft/);
+
+  await chooseMode("seat");
+  await configure(3);
+  await click("#start");
+  assert.equal(await evaluate('new Set([...document.querySelectorAll("#options button")].map(button => button.textContent)).size'), 4);
+  await answerCurrent();
+  assert.match(await read("#targetDetail"), /^Verwaltungssitz:/);
+
+  await waitFor('navigator.serviceWorker.controller && document.querySelector("#offlineStatus").textContent === "Offline verfügbar"');
+  await command("Network.setBypassServiceWorker", { bypass: true });
+  await command("Network.setCacheDisabled", { cacheDisabled: true });
+  blockPhotos = true;
+  await chooseMode("photo");
+  await configure(3);
+  await click("#start");
+  await waitFor('!document.querySelector("#retryPhoto").hidden');
+  assert.equal(await evaluate('document.querySelector(".mapWrap").classList.contains("hidden")'), true);
+  assert.equal(await evaluate('[...document.querySelectorAll("#options button")].every(button => button.disabled)'), true);
+  assert.equal(await read("#score"), "0");
+  blockPhotos = false;
+  await click("#retryPhoto");
+  await waitFor('document.querySelector("#photoFrame img").naturalWidth > 0 && !document.querySelector("#options button").disabled');
+  await answerCurrent(true);
+  assert.equal(await evaluate('document.querySelector(".mapWrap").classList.contains("hidden")'), false);
+  assert.equal(await evaluate('document.querySelector(".mapTarget.correct").dataset.topic'), "sight");
+  await command("Network.setCacheDisabled", { cacheDisabled: false });
+  await command("Network.setBypassServiceWorker", { bypass: false });
+
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await command("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+  await navigate(true);
+  assert.equal(await evaluate('document.querySelector("[data-learn-topic=city]").checked'), false);
+  assert.match(await read("#mode-correction-best"), /2 offene/);
+  await chooseMode("correction");
+  await click("#start");
+  await evaluate('document.querySelector("#autoNext").checked = false');
+  for (let index = 0; index < 2; index++) {
+    await waitFor('!document.querySelector("#photoFrame img") || document.querySelector("#photoFrame img").naturalWidth > 0');
+    await answerCurrent();
+    await click("#next");
+  }
+  assert.match(await read("#correctionSummary"), /1 Frage korrigiert/);
+  assert.match(await read("#correctionSummary"), /1 offene Frage verbleibt/);
+  await click("#newRound");
+  await waitFor('document.querySelector("#photoFrame img")?.naturalWidth > 0');
+  await answerCurrent();
+  await click("#next");
+  assert.match(await read("#correctionSummary"), /Alle gespeicherten Fehler korrigiert/);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+
+  await chooseMode("island");
+  await configure(3);
+  await click("#start");
+  const center = await evaluate(`(() => {
+    const map = document.querySelector("#mvMap");
+    map.scrollIntoView({ block: "center", behavior: "instant" });
+    const box = map.getBoundingClientRect();
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  })()`);
+  const touch = (type, distances, offset = 0) => command("Input.dispatchTouchEvent", {
+    type, touchPoints: distances.map((distance, id) => ({ id, x: center.x + distance + offset, y: center.y })),
+  });
+  await touch("touchStart", [-25, 25]);
+  await touch("touchMove", [-65, 65]);
+  await touch("touchEnd", []);
+  assert.ok(parseInt(await read("#mapZoomPercentage"), 10) > 100);
+  const oldView = await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")');
+  await touch("touchStart", [0]);
+  await touch("touchMove", [0], 38);
+  await touch("touchEnd", []);
+  assert.notEqual(await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")'), oldView);
+  assert.equal(await read("#score"), "0");
+  await answerCurrent();
+
+  serving = false;
+  await navigate(true);
+  assert.equal(await active(), "learn");
+  assert.equal(await evaluate('JSON.parse(localStorage.mvQuizHighscores).records["mix:7"]'), 6);
+  await chooseMode("photo");
+  await click("#start");
+  await waitFor('document.querySelector("#photoFrame img")?.naturalWidth > 0');
+  await answerCurrent();
+  assert.equal(await read("#score"), "1");
+  assert.deepEqual(exceptions, []);
+  console.log("Chromium smoke tests passed on desktop and mobile, including static subpath and offline play.");
+} finally {
+  socket?.close();
+  const exited = new Promise(resolve => browser.once("close", resolve));
+  browser.kill();
+  await Promise.race([exited, delay(3000, undefined, { ref: false })]);
+  await new Promise(resolve => server.close(resolve));
+  await rm(profile, { recursive: true, force: true });
+}
