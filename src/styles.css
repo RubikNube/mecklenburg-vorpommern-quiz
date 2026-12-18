@@ -126,7 +126,7 @@ dialog::backdrop { background: #122a29a8; }
 .mapToolbar output { min-width: 4.25ch; text-align: center; font-size: .86rem; font-variant-numeric: tabular-nums; color: var(--muted); }
 .mapHost { overflow: hidden; border-radius: 9px; background: #d8eae7; color: var(--ink); }
 .mapHost > p { padding: 16px; }
-#mvMap { display: block; width: 100%; height: auto; aspect-ratio: 1060 / 730; overflow: hidden; }
+#mvMap { display: block; width: 100%; height: auto; aspect-ratio: 1220 / 810; overflow: hidden; }
 .mapHost--zoomed #mvMap { cursor: grab; }
 .mapHost--dragging #mvMap, .mapHost--dragging #mvMap * { cursor: grabbing; }
 .mapHost--dragging { user-select: none; }
@@ -134,6 +134,10 @@ dialog::backdrop { background: #122a29a8; }
 .mapHelp summary { min-height: 28px; padding: 4px 0; }
 .mapHelp p { margin: 4px 0; }
 .seaLabel { fill: #4e7773; font: 500 23px Georgia, serif; letter-spacing: 8px; pointer-events: none; user-select: none; }
+.neighborContext { pointer-events: none; user-select: none; }
+.neighborContext text { fill: var(--muted); font-size: 30px; font-weight: 500; text-anchor: middle; }
+.neighborContext path { fill: none; stroke: #4e7773; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.neighborCoasts path { stroke-linejoin: round; stroke-linecap: round; }
 .mapLayer { --feature: #b6cba3; --edge: #577755; --feature-hover: #cae0b0; }
 .layer-island { --feature: #ebd5a1; --edge: #836732; --feature-hover: #fae7ad; }
 .layer-lake { --feature: #609cb7; --edge: #296883; --feature-hover: #91c6dc; }
@@ -207,7 +211,7 @@ dialog::backdrop { background: #122a29a8; }
   .sidebar > * { flex-shrink: 0; }
   .mapWrap { height: max(540px, calc(100dvh - var(--workspace-top, 100px) - 16px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   .mapHost, #mvMap { height: 100%; }
-  #mvMap { aspect-ratio: auto; }
+  body:not(.photoMode) #mvMap { aspect-ratio: auto; }
   .photoMode .workspace { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "settings question" "settings quiz" "settings map" "settings info" "settings result"; }
   .photoMode .sidebar { display: contents; }
   .photoMode .settings { grid-area: settings; position: sticky; top: 12px; }
@@ -217,5 +221,5 @@ dialog::backdrop { background: #122a29a8; }
   .photoMode .infoPanel { grid-area: info; }
   .photoMode .result { grid-area: result; }
   .photoMode .questionBar, .photoMode .quizControls, .photoMode .mapWrap, .photoMode .infoPanel, .photoMode .result { width: 100%; max-width: 680px; justify-self: center; }
-  .photoMode #mvMap { height: auto; aspect-ratio: 1060 / 730; }
+  .photoMode #mvMap { height: auto; }
 }

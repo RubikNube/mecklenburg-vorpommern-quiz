@@ -131,6 +131,34 @@ try {
   const read = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent.trim()`);
   const active = () => evaluate('document.querySelector("input[name=mode]:checked").value');
 
+  async function checkNeighborContext() {
+    const context = await evaluate(`(() => {
+      const layer = document.querySelector(".neighborContext");
+      const mapBounds = layer.ownerSVGElement.getBoundingClientRect();
+      const labels = [...layer.querySelectorAll("text")];
+      return {
+        labels: labels.map(label => label.textContent),
+        allLabelsFit: labels.every(label => {
+          const box = label.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 && box.left >= mapBounds.left && box.top >= mapBounds.top
+            && box.right <= mapBounds.right && box.bottom <= mapBounds.bottom;
+        }),
+        borders: layer.querySelectorAll(".neighborBorders path").length,
+        coasts: layer.querySelectorAll(".neighborCoasts path").length,
+        pointerEvents: getComputedStyle(layer).pointerEvents,
+        selectable: Boolean(layer.querySelector("[data-selectable], [tabindex]")),
+      };
+    })()`);
+    assert.deepEqual(context, {
+      labels: ["Schleswig-Holstein", "Niedersachsen", "Brandenburg", "Polen"],
+      allLabelsFit: true,
+      borders: 3,
+      coasts: 4,
+      pointerEvents: "none",
+      selectable: false,
+    });
+  }
+
   async function chooseMode(mode) {
     if (await evaluate('!document.querySelector("#topicSwitcher").classList.contains("hidden")')) {
       await evaluate('document.querySelector("#settings").open = true');
@@ -198,10 +226,16 @@ try {
   assert.equal(await evaluate(oldStylesheet), false);
   assert.equal(await active(), "learn");
   assert.equal(await evaluate('document.querySelectorAll("[data-selectable]").length'), 113);
+  await checkNeighborContext();
+  await click('[data-learn-topic="map"]');
+  assert.equal(await evaluate('document.querySelector(".layer-map").classList.contains("hidden")'), true);
+  await checkNeighborContext();
+  await click('[data-learn-topic="map"]');
   await click('[data-learn-topic="city"]');
   assert.equal(await evaluate('document.querySelectorAll("[data-topic=city][data-selectable]").length'), 0);
 
   await chooseMode("city");
+  await checkNeighborContext();
   const marker = await evaluate(`(() => {
     const shape = document.querySelector("#city-rostock");
     shape.closest("svg").scrollIntoView({ block: "center" });
@@ -273,12 +307,15 @@ try {
   await answerCurrent(true);
   assert.equal(await evaluate('document.querySelector(".mapWrap").classList.contains("hidden")'), false);
   assert.equal(await evaluate('document.querySelector(".mapTarget.correct").dataset.topic'), "sight");
+  await click("#mapZoomReset");
+  await checkNeighborContext();
   await command("Network.setCacheDisabled", { cacheDisabled: false });
   await command("Network.setBypassServiceWorker", { bypass: false });
 
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await command("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   await navigate(true);
+  await checkNeighborContext();
   assert.equal(await evaluate('document.querySelector("[data-learn-topic=city]").checked'), false);
   assert.match(await read("#mode-correction-best"), /2 offene/);
   await chooseMode("correction");
@@ -320,11 +357,14 @@ try {
   await touch("touchEnd", []);
   assert.notEqual(await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")'), oldView);
   assert.equal(await read("#score"), "0");
+  await click("#mapZoomReset");
+  await checkNeighborContext();
   await answerCurrent();
 
   serving = false;
   await navigate(true);
   assert.equal(await active(), "learn");
+  await checkNeighborContext();
   assert.equal(await evaluate('JSON.parse(localStorage.mvQuizHighscores).records["mix:7"]'), 6);
   await chooseMode("photo");
   await click("#start");

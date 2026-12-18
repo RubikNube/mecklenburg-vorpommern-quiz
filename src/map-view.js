@@ -11,16 +11,62 @@ function svgNode(tag, attributes) {
   return node;
 }
 
+function createNeighborContext() {
+  const context = svgNode("g", { class: "neighborContext", role: "group", "aria-label": "Nachbarn von Mecklenburg-Vorpommern" });
+  const borders = svgNode("g", { class: "neighborBorders", "aria-hidden": "true" });
+  // Schematic extensions at the border junctions near Lauenburg, Dömitz and Neu Rosow.
+  for (const d of [
+    "M23.8 580.9 L-14 570 L-71 551",
+    "M203.1 701.2 L225 718 L268 744 L312 777",
+    "M1031 635.7 L1048 651 L1060 680 L1087 717",
+  ]) borders.append(svgNode("path", { d }));
+  context.append(borders);
+
+  // Follow the Bay of Lübeck west of the Priwall, then the Polish Baltic and lagoon shores.
+  const coasts = svgNode("g", { class: "neighborCoasts", "aria-hidden": "true" });
+  for (const d of [
+    "M121.1 322 Q114 324 110 320 L107 316 Q110 309 99 306 L91 303 " +
+      "Q76 299 79 284 L84 268 Q88 258 83 250 L86 243 Q96 249 108 241 " +
+      "L121 236 Q136 233 148 213 L157 196 Q164 184 160 173",
+    "M992.8 364.5 Q1003 370 1012 368 L1013 373 M1017 373 L1016 368 " +
+      "Q1039 371 1055 352 L1065 342 Q1086 319 1118 309",
+    "M987.7 392.8 Q995 396 1001 390 L1009 387 L1017 392 L1025 389 " +
+      "Q1035 395 1047 391 L1058 382 L1066 386 L1073 382 Q1082 380 1092 391",
+    "M1003.8 426.4 Q1015 425 1021 431 L1030 428 Q1041 431 1046 440 " +
+      "L1053 445 M1061 445 Q1060 433 1073 430 L1083 422 Q1087 414 1098 413",
+  ]) coasts.append(svgNode("path", { d }));
+  context.append(coasts);
+
+  const labels = [
+    { x: 3, y: 438, lines: ["Schleswig-", "Holstein"] },
+    { x: 54, y: 690, lines: ["Niedersachsen"] },
+    { x: 616, y: 749, lines: ["Brandenburg"] },
+    { x: 1072, y: 483, lines: ["Polen"] },
+  ];
+  for (const { x, y, lines } of labels) {
+    const label = svgNode("text", { x, y });
+    label.textContent = lines[0];
+    for (const line of lines.slice(1)) {
+      const continuation = svgNode("tspan", { x, dy: 31 });
+      continuation.textContent = line;
+      label.append(continuation);
+    }
+    context.append(label);
+  }
+  return context;
+}
+
 function prepareMap(source) {
   const parsed = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
-  const svg = svgNode("svg", { id: "mvMap", viewBox: parsed.getAttribute("viewBox") });
   if (parsed.localName !== "svg" || !parsed.hasAttribute("viewBox")) throw new Error("Invalid map");
+  // Frame the source's 1060 × 730 canvas with enough room for the neighboring areas.
+  const svg = svgNode("svg", { id: "mvMap", viewBox: "-85 -15 1220 810" });
   const sourceShapes = new Map(Array.from(parsed.children, shape => [shape.id, shape]));
   const layers = new Map();
   const targets = new Map();
   const sea = svgNode("text", { x: 340, y: 120, class: "seaLabel", "aria-hidden": "true" });
   sea.textContent = "OSTSEE";
-  svg.append(sea);
+  svg.append(createNeighborContext(), sea);
   for (const topic of LAYER_ORDER) {
     const { kind } = LAYERS.find(layer => layer.id === topic);
     const layer = svgNode("g", { class: `mapLayer layer-${topic}`, "data-layer": topic });
