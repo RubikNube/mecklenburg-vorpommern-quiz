@@ -131,6 +131,21 @@ try {
   const read = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent.trim()`);
   const active = () => evaluate('document.querySelector("input[name=mode]:checked").value');
 
+  const deviceTheme = value => command("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value }],
+  });
+  const chooseTheme = value => evaluate(`(() => {
+    const select = document.querySelector("#theme");
+    select.value = ${JSON.stringify(value)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  async function checkTheme(preference, scheme) {
+    await waitFor(`getComputedStyle(document.documentElement).colorScheme === "${scheme}"`);
+    assert.equal(await evaluate('document.querySelector("#theme").value'), preference);
+    assert.equal(await evaluate(`document.querySelector('meta[name="theme-color"]').content`),
+      await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--page").trim()'));
+  }
+
   async function checkNeighborContext() {
     const context = await evaluate(`(() => {
       const layer = document.querySelector(".neighborContext");
@@ -224,6 +239,25 @@ try {
   await waitFor("window.quizWorkerUpdated");
   await navigate(true);
   assert.equal(await evaluate(oldStylesheet), false);
+  await deviceTheme("light");
+  await checkTheme("system", "light");
+  const mapFill = 'getComputedStyle(document.querySelector(".layer-map .targetShape")).fill';
+  const lightFill = await evaluate(mapFill);
+  await deviceTheme("dark");
+  await checkTheme("system", "dark");
+  assert.notEqual(await evaluate(mapFill), lightFill);
+  for (const [key, windowsVirtualKeyCode] of [["Tab", 9], ["ArrowDown", 40]]) {
+    for (const type of ["rawKeyDown", "keyUp"]) {
+      await command("Input.dispatchKeyEvent", { type, key, windowsVirtualKeyCode });
+    }
+  }
+  assert.equal(await evaluate("document.activeElement.id"), "theme");
+  await checkTheme("light", "light");
+  await navigate(true);
+  await checkTheme("light", "light");
+  await chooseTheme("dark");
+  await deviceTheme("light");
+  await checkTheme("dark", "dark");
   assert.equal(await active(), "learn");
   assert.equal(await evaluate('document.querySelectorAll("[data-selectable]").length'), 113);
   await checkNeighborContext();
@@ -352,6 +386,12 @@ try {
   await touch("touchEnd", []);
   assert.ok(parseInt(await read("#mapZoomPercentage"), 10) > 100);
   const oldView = await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")');
+  const question = await read("#question");
+  await checkTheme("dark", "dark");
+  await chooseTheme("system");
+  await checkTheme("system", "light");
+  assert.equal(await read("#question"), question);
+  assert.equal(await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")'), oldView);
   await touch("touchStart", [0]);
   await touch("touchMove", [0], 38);
   await touch("touchEnd", []);
@@ -361,8 +401,10 @@ try {
   await checkNeighborContext();
   await answerCurrent();
 
+  await chooseTheme("dark");
   serving = false;
   await navigate(true);
+  await checkTheme("dark", "dark");
   assert.equal(await active(), "learn");
   await checkNeighborContext();
   assert.equal(await evaluate('JSON.parse(localStorage.mvQuizHighscores).records["mix:7"]'), 6);
@@ -371,6 +413,16 @@ try {
   await waitFor('document.querySelector("#photoFrame img")?.naturalWidth > 0');
   await answerCurrent();
   assert.equal(await read("#score"), "1");
+  await chooseTheme("light");
+  await checkTheme("light", "light");
+  assert.equal(await read("#score"), "1");
+  await command("Page.addScriptToEvaluateOnNewDocument", {
+    source: 'Object.defineProperty(window, "localStorage", { get() { throw new Error("Storage blocked"); } });',
+  });
+  await navigate(true);
+  await checkTheme("system", "light");
+  await chooseTheme("dark");
+  await checkTheme("dark", "dark");
   assert.deepEqual(exceptions, []);
   console.log("Chromium smoke tests passed on desktop and mobile, including static subpath and offline play.");
 } finally {

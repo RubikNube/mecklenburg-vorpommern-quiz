@@ -8,6 +8,8 @@ Vergrößere die Karte mit dem Mausrad oder mit zwei Fingern. Mit Tab wechselst 
 
 Nach einer Runde kannst du falsch beantwortete Fragen sofort wiederholen. Unter **Fehler korrigieren** findest du offene Fragen aus allen Themen. Beantworte eine offene Frage in zwei Runden hintereinander richtig, um sie abzuschließen.
 
+Oben im Menü wählst du das Farbschema **System**, **Hell** oder **Dunkel**. Standardmäßig folgt die App deinem Gerät. Der Browser merkt sich deine Auswahl auch für das Offline-Spiel.
+
 Das Quiz speichert Rekorde pro Thema und Fragenanzahl. Deine Rekorde, offenen Fragen und gewählten Kartenebenen liegen im Browser.
 
 ## Lokal starten
