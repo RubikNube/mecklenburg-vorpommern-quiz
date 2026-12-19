@@ -119,6 +119,7 @@ export function createQuizView({ highscores, mistakes }) {
     document.querySelector(".mapWrap").classList.toggle("hidden", isPhoto && (!game || (!game.finished && !game.answered)));
     document.querySelector("#infoPanel").classList.toggle("hidden", isPhoto && (!game || (!game.finished && !game.answered)));
     const isLearn = mode === "learn";
+    document.body.classList.toggle("learnMode", isLearn);
     const isCorrection = selectedMode === "correction";
     elements.currentTopic.textContent = document.querySelector(`#mode-${selectedMode}-title`).textContent;
     elements.launchTopic.textContent = elements.currentTopic.textContent;

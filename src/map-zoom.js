@@ -84,13 +84,17 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   const panel = host.parentElement;
   const mapHeader = panel.querySelector(".mapHeader");
   const workspace = document.querySelector(".workspace");
+  const topicLaunch = document.querySelector("#topicLaunch");
   const phone = window.matchMedia("(max-width: 600px)");
-  const compactMap = () => phone.matches && document.body.classList.contains("mapQuestion");
+  const phoneLearning = () => phone.matches && document.body.classList.contains("learnMode");
+  const compactMap = () => phoneLearning() || (phone.matches && document.body.classList.contains("mapQuestion"));
   function measureLayout() {
     const rect = svg.getBoundingClientRect();
     const compact = compactMap() && Boolean(rect.width && rect.height);
+    const launchHeight = compact && document.body.classList.contains("learnMode")
+      ? topicLaunch.getBoundingClientRect().height : 0;
     const chromeHeight = compact ? questionBar.getBoundingClientRect().height
-      + parseFloat(getComputedStyle(workspace).rowGap) + panel.getBoundingClientRect().height - rect.height : 0;
+      + parseFloat(getComputedStyle(workspace).rowGap) + panel.getBoundingClientRect().height - rect.height + launchHeight : 0;
     return { width: rect.width, height: rect.height, compact, chromeHeight,
       windowWidth: window.innerWidth, windowHeight: window.innerHeight };
   }
@@ -255,25 +259,38 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
     if (event.pointerId === pointerId) clearGesture();
   });
 
-  // Conditional cancellation keeps native page scrolling at full-map view.
-  // Do not use touch-action:none: it would also disable that native scrolling.
+  // Keep native page scrolling available at full-map view and at learning map edges.
   const touches = (event) => Array.from(event.touches, point).slice(0, 2);
   let touchActive = false;
   let touchOwned = false;
+  let touchPanPending = false;
   on(svg, "touchstart", (event) => {
     const points = touches(event);
     // Single taps must retain native click/focus behavior, even when zoomed.
     if (points.length > 1 && event.cancelable) event.preventDefault();
     flushTouchMove();
-    if (!touchActive) suppressClickUntil = 0;
+    if (!touchActive) {
+      suppressClickUntil = 0;
+      touchPanPending = points.length === 1 && view.width < bounds.width && phoneLearning();
+    }
+    if (points.length > 1) touchPanPending = false;
     const moved = touchActive && gesture?.moved;
     touchActive = true;
-    touchOwned ||= points.length > 1 || view.width < bounds.width;
+    touchOwned ||= points.length > 1 || (view.width < bounds.width && !phoneLearning());
     begin(points, moved);
   }, { passive: false });
   on(svg, "touchmove", (event) => {
     if (!touchActive || !gesture) return;
     const points = touches(event);
+    if (touchPanPending) {
+      const dx = points[0].x - gesture.start.x;
+      const dy = points[0].y - gesture.start.y;
+      if (!dx && !dy) return;
+      touchPanPending = false;
+      // Decide on the first move so a swipe at an edge can scroll the page natively.
+      const southEdge = bounds.y + bounds.height - view.height;
+      touchOwned = Math.abs(dx) >= Math.abs(dy) || (dy > 0 ? view.y > bounds.y : view.y < southEdge);
+    }
     if (touchOwned) {
       if (event.cancelable) event.preventDefault();
       pendingTouchPoints = points;
@@ -292,6 +309,7 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
       clearGesture();
       touchActive = false;
       touchOwned = false;
+      touchPanPending = false;
       if (resizeDeferred) resize();
     }
   });
@@ -334,6 +352,7 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
     clearGesture();
     touchActive = false;
     touchOwned = false;
+    touchPanPending = false;
   }
   function resize() {
     const nextLayout = measureLayout();
@@ -366,6 +385,7 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   resizeObserver.observe(host);
   resizeObserver.observe(questionBar);
   resizeObserver.observe(mapHeader);
+  resizeObserver.observe(topicLaunch);
   on(window, "blur", () => {
     cancel();
     if (resizeDeferred) resize();

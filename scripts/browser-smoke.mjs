@@ -394,6 +394,84 @@ try {
   await checkNeighborContext();
   assert.equal(await evaluate('document.querySelector("[data-learn-topic=city]").checked'), false);
   assert.match(await read("#mode-correction-best"), /2 offene/);
+
+  const phoneSizes = [[320, 568], [360, 800], [430, 932], [390, 844]];
+  const mapSize = () => evaluate(`(() => {
+    const rect = document.querySelector("#mvMap").getBoundingClientRect();
+    return { width: rect.width, height: rect.height, bottom: rect.bottom };
+  })()`);
+  const zoomInThreeSteps = () => evaluate('for (let i = 0; i < 3; i++) document.querySelector("#mapZoomIn").click()');
+  const mapCenter = () => evaluate(`(() => {
+    const map = document.querySelector("#mvMap");
+    map.scrollIntoView({ block: "center", behavior: "instant" });
+    const box = map.getBoundingClientRect();
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  })()`);
+  const touchMap = (center, type, distances, offset = 0) => command("Input.dispatchTouchEvent", {
+    type, touchPoints: distances.map((distance, id) => ({ id, x: center.x + distance + offset, y: center.y })),
+  });
+
+  await mapCenter();
+  await zoomInThreeSteps();
+  assert.ok(await evaluate(`(() => {
+    const launchBar = document.querySelector("#topicLaunch").getBoundingClientRect();
+    const toolbar = document.querySelector(".mapToolbar").getBoundingClientRect();
+    return launchBar.height > 0 && toolbar.top >= launchBar.bottom;
+  })()`), "The sticky launch bar leaves the learning toolbar accessible");
+  await click("#mapZoomReset");
+  await click("#launchTopicButton");
+  for (const [width, height] of phoneSizes) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+    await waitFor(`innerWidth === ${width} && innerHeight === ${height}`);
+    await mapCenter();
+    const full = await mapSize();
+    assert.ok(full.width >= width - 32 && Math.abs(full.height - full.width * 810 / 1220) < 1);
+    await zoomInThreeSteps();
+    const zoomed = await mapSize();
+    assert.ok(zoomed.height >= height / 2 && zoomed.height > full.height && zoomed.bottom <= height + 1);
+    assert.ok(await evaluate('document.querySelector(".mapToolbar").getBoundingClientRect().top >= 0 && document.documentElement.scrollWidth <= innerWidth'));
+    await click("#mapZoomReset");
+    assert.equal((await mapSize()).height, full.height);
+    assert.equal(await read("#mapZoomPercentage"), "100 %");
+  }
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 650, deviceScaleFactor: 1, mobile: true });
+  await waitFor("innerHeight === 650");
+  const learningCenter = await mapCenter();
+  const learningOverviewHeight = (await mapSize()).height;
+  await touchMap(learningCenter, "touchStart", [-25, 25]);
+  await touchMap(learningCenter, "touchMove", [-45, 45]);
+  await waitFor('parseInt(document.querySelector("#mapZoomPercentage").textContent, 10) >= 175');
+  await touchMap(learningCenter, "touchEnd", []);
+  assert.ok((await mapSize()).height > learningOverviewHeight);
+  await evaluate('document.querySelector("#map-landkreis-rostock").dispatchEvent(new MouseEvent("click", { bubbles: true }))');
+  await waitFor(`(() => {
+    const map = document.querySelector("#mvMap").getBoundingClientRect();
+    const card = document.querySelector("#targetInfo").getBoundingClientRect();
+    return document.querySelector("#targetMedia img")?.checkVisibility() && card.bottom <= innerHeight - 10 && map.top < 0;
+  })()`);
+  const learningView = await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")');
+  const swipeStart = { x: learningCenter.x, y: 50 };
+  await touchMap(swipeStart, "touchStart", [0]);
+  for (const dy of [30, 80, 140, 200]) {
+    await touchMap({ ...swipeStart, y: swipeStart.y + dy }, "touchMove", [0]);
+  }
+  await touchMap(swipeStart, "touchEnd", []);
+  await waitFor('document.querySelector("#mvMap").getBoundingClientRect().top >= 0');
+  assert.equal(await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")'), learningView);
+
+  await click("#closeTargetInfo");
+  await evaluate('for (let i = 0; i < 4; i++) document.querySelector("#mapZoomIn").click()');
+  const panStart = await mapCenter();
+  const north = () => evaluate('document.querySelector("#mvMap").viewBox.baseVal.y');
+  const beforePan = await north();
+  await touchMap(panStart, "touchStart", [0]);
+  await touchMap({ ...panStart, y: panStart.y + 48 }, "touchMove", [0]);
+  await touchMap(panStart, "touchEnd", []);
+  assert.ok(await north() < beforePan, "A downward drag pans north when the map has room to move");
+  await click("#mapZoomReset");
+  await checkNeighborContext();
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+
   await chooseMode("correction");
   assert.equal(await evaluate("location.hash"), "");
   assert.equal(await evaluate('document.querySelector("#quizLink").hidden'), true);
@@ -416,18 +494,14 @@ try {
   await chooseMode("island");
   await configure(3);
   await click("#start");
-  const mapSize = () => evaluate(`(() => {
-    const rect = document.querySelector("#mvMap").getBoundingClientRect();
-    return { width: rect.width, height: rect.height, bottom: rect.bottom };
-  })()`);
   await delay(500);
-  for (const [width, height] of [[320, 568], [360, 800], [430, 932], [390, 844]]) {
+  for (const [width, height] of phoneSizes) {
     await command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     await delay(150);
     const full = await mapSize();
     assert.ok(full.width >= width - 32 && Math.abs(full.height - full.width * 810 / 1220) < 1);
     assert.ok(await evaluate('document.querySelector(".questionBar #restart").checkVisibility() && document.documentElement.scrollWidth <= innerWidth'));
-    await evaluate('for (let i = 0; i < 3; i++) document.querySelector("#mapZoomIn").click()');
+    await zoomInThreeSteps();
     await delay(100);
     const zoomed = await mapSize();
     assert.ok(zoomed.bottom <= height + 1);
@@ -450,15 +524,8 @@ try {
   await waitFor('document.querySelector(".questionBar #restart")?.checkVisibility()');
   await click("#mapZoomReset");
   await checkNeighborContext();
-  const center = await evaluate(`(() => {
-    const map = document.querySelector("#mvMap");
-    map.scrollIntoView({ block: "center", behavior: "instant" });
-    const box = map.getBoundingClientRect();
-    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
-  })()`);
-  const touch = (type, distances, offset = 0) => command("Input.dispatchTouchEvent", {
-    type, touchPoints: distances.map((distance, id) => ({ id, x: center.x + distance + offset, y: center.y })),
-  });
+  const center = await mapCenter();
+  const touch = (type, distances, offset) => touchMap(center, type, distances, offset);
   const mapZoom = async () => parseInt(await read("#mapZoomPercentage"), 10);
   const fullHeight = (await mapSize()).height;
   await touch("touchStart", [-25, 25]);

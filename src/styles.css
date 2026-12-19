@@ -254,7 +254,7 @@ dialog::backdrop { background: #091b35a8; }
   .modeCard { grid-template-columns: 50px minmax(0, 1fr) 16px; padding: 7px 10px; }
   .modeCard__thumbnail { width: 50px; height: 50px; }
   .mapQuestion .workspace { gap: 6px; }
-  .mapQuestion .questionBar, .mapQuestion .mapWrap { margin-inline: -12px; }
+  .mapQuestion .questionBar, :is(.mapQuestion, .learnMode) .mapWrap { margin-inline: -12px; }
   .mapQuestion .questionBar { padding: 6px 10px 8px; }
   .mapQuestion #restart { float: right; max-width: 38%; margin-left: 6px; padding: 4px 8px; font-size: .85rem; }
   .mapQuestion .questionTopic, .mapQuestion .practiceLabel { margin-bottom: 2px; }
@@ -262,14 +262,14 @@ dialog::backdrop { background: #091b35a8; }
   .mapQuestion .question__target { display: inline; margin: 0; font-size: 1.2rem; }
   .mapQuestion .stats { margin-top: 4px; }
   .mapQuestion #quizProgress { clear: both; height: 5px; margin: 5px 0 0; }
-  .mapQuestion .progressLabel, .mapQuestion .mapHeader h2 {
+  .mapQuestion .progressLabel, :is(.mapQuestion, .learnMode) .mapHeader h2 {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .mapQuestion .quizControls { display: none; }
-  .mapQuestion .mapWrap { padding: 4px; }
-  .mapQuestion .mapHeader { justify-content: center; margin-bottom: 4px; }
-  .mapQuestion .mapToolbar { justify-content: center; }
-  .mapQuestion #mvMap { aspect-ratio: var(--view-ratio, 1220 / 810); }
+  :is(.mapQuestion, .learnMode) .mapWrap { padding: 4px; }
+  :is(.mapQuestion, .learnMode) .mapHeader { justify-content: center; margin-bottom: 4px; }
+  :is(.mapQuestion, .learnMode) .mapToolbar { justify-content: center; }
+  :is(.mapQuestion, .learnMode) #mvMap { aspect-ratio: var(--view-ratio, 1220 / 810); }
   .quizActive .questionBar { max-height: 46dvh; overflow-y: auto; }
 }
 @media (max-width: 420px) {
