@@ -83,3 +83,16 @@ test("phone zoom grows vertically before cropping and keeps panning inside the m
   assert.equal(panView(close, phone, 0, 1000).y, 795 - close.height);
   assert.deepEqual(zoomView(close, phone, 0.25), { x: -85, y: -15, width: 1220, height: 810 });
 });
+
+test("phone overview centers unused space without allowing pans into it", () => {
+  const phone = { x: -85, y: -15, width: 1220, height: 810, minHeightRatio: 1.5, maxHeightRatio: 1.8 };
+  const full = constrainView(phone, phone);
+  assert.deepEqual(full, { x: -85, y: -525, width: 1220, height: 1830 });
+  const medium = zoomView(full, phone, 2);
+  assert.equal(medium.height, 915);
+  assert.deepEqual(panView(medium, phone, 0, 100), medium);
+  const close = zoomView(medium, phone, 2);
+  assert.equal(close.height, 549);
+  assert.equal(panView(close, phone, 0, 1000).y, 246);
+  assert.deepEqual(zoomView(close, phone, 0.25), full);
+});

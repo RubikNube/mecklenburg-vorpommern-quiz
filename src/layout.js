@@ -42,8 +42,16 @@ export function createLayout(getState) {
         const top = viewportTop + stickyHeight + 12;
         const bottom = viewportBottom - 12;
         const detail = card.getBoundingClientRect();
-        const delta = detail.height > bottom - top || detail.top < top
+        let delta = detail.height > bottom - top || detail.top < top
           ? detail.top - top : Math.max(0, detail.bottom - bottom);
+        if (window.matchMedia("(max-width: 600px)").matches && document.body.matches(".learnMode, .mapQuestion")) {
+          const launch = elements.topicLaunch;
+          const pinned = getComputedStyle(launch).position === "sticky" ? launch.getBoundingClientRect().height : 0;
+          const map = elements.mapHost.getBoundingClientRect();
+          const mapBottom = viewportTop + stickyHeight + pinned + (viewportBottom - viewportTop) * 0.6;
+          // Leave long cards within reach by scrolling the page manually.
+          delta = Math.min(delta, map.bottom - mapBottom);
+        }
         if (Math.abs(delta) > 1) window.scrollBy({
           top: delta,
           behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",

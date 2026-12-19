@@ -253,14 +253,14 @@
 
           <div id="infoPanel" class="infoPanel" aria-label="Informationen zum Kartenort">
             <section id="targetInfo" class="targetInfo hidden" aria-labelledby="targetName">
-              <div id="targetMedia" class="targetMedia"></div>
+              <button id="targetMedia" class="targetMedia secondary" type="button" aria-haspopup="dialog" aria-controls="imageDialog" hidden></button>
+              <button id="closeTargetInfo" type="button" class="infoClose secondary" aria-label="Informationen schließen">×</button>
               <div class="targetCopy" aria-live="polite">
                 <h2 id="targetName"></h2>
                 <p id="targetDetail" hidden></p>
                 <p id="targetFact"></p>
                 <a id="targetWikipedia" target="_blank" rel="noopener noreferrer">Mehr auf Wikipedia ↗</a>
               </div>
-              <button id="closeTargetInfo" type="button" class="infoClose secondary" aria-label="Informationen schließen">×</button>
             </section>
           </div>
           <section id="result" class="result hidden" aria-live="polite">
@@ -303,6 +303,10 @@
         <a href="assets/QUELLEN.txt" target="_blank" rel="noopener noreferrer">Quellen und Bildnachweise ↗</a>
       </footer>
     </main>
+    <dialog id="imageDialog" class="imageDialog" aria-labelledby="targetName">
+      <img alt="" />
+      <button type="button" class="infoClose secondary" aria-label="Bild schließen" autofocus>×</button>
+    </dialog>
     <dialog id="topicDialog" class="topicDialog" aria-labelledby="modeCardsTitle">
       <div class="topicDialog__actions">
         <button id="closeTopics" type="button" class="secondary">Schließen</button>

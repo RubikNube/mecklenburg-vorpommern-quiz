@@ -37,7 +37,7 @@ export function createQuizController() {
 
   const layout = createLayout(() => ({ game, topic: activeTopic() }));
   const { revealQuestionMap } = layout;
-  const info = createInfoCards(layout);
+  const info = createInfoCards({ revealInfo: layout.revealInfo, pauseAdvance, resumeAdvance });
   const settings = createSettingsView({ ...layout, getState: snapshot, highscores, onResetRecords(all, target) {
     const success = all ? highscores.resetAll() : highscores.resetRecord(target.mode, target.count);
     if (success) {
@@ -119,6 +119,8 @@ export function createQuizController() {
   let practiceSource = null;
 
   let advanceTimer = null;
+  let advanceDeadline = 0;
+  let remainingDelay = null;
   let mixCount = 10;
   let photoCount = 10;
   let otherCount = 7;
@@ -136,7 +138,25 @@ export function createQuizController() {
     map.reveal(target.code);
   }
 
+  function scheduleAdvance(delay) {
+    advanceDeadline = performance.now() + delay;
+    advanceTimer = window.setTimeout(advance, delay);
+  }
+
+  function pauseAdvance() {
+    if (advanceTimer === null) return;
+    window.clearTimeout(advanceTimer);
+    advanceTimer = null;
+    remainingDelay = Math.max(0, advanceDeadline - performance.now());
+  }
+
+  function resumeAdvance() {
+    if (remainingDelay !== null) scheduleAdvance(remainingDelay);
+    remainingDelay = null;
+  }
+
   function cancelAdvance() {
+    remainingDelay = null;
     window.clearTimeout(advanceTimer);
     advanceTimer = null;
   }
@@ -215,7 +235,7 @@ export function createQuizController() {
     info.show(topic, target);
     if (!correct || topic === "photo") map.reveal(target.code);
     if (correct && elements.autoNext.checked) {
-      advanceTimer = window.setTimeout(advance, ["photo", "sight", "nature", "lake", "island"].includes(topic) ? 5000 : 1600);
+      scheduleAdvance(["photo", "sight", "nature", "lake", "island"].includes(topic) ? 5000 : 1600);
     }
   }
 

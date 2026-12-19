@@ -1,6 +1,6 @@
 import { createEvents } from "./events.js";
 
-export function createInfoCards({ revealInfo }) {
+export function createInfoCards({ revealInfo, pauseAdvance, resumeAdvance }) {
   const events = createEvents();
   const card = document.querySelector("#targetInfo");
   const name = document.querySelector("#targetName");
@@ -9,15 +9,38 @@ export function createInfoCards({ revealInfo }) {
   const media = document.querySelector("#targetMedia");
   const link = document.querySelector("#targetWikipedia");
   const close = document.querySelector("#closeTargetInfo");
+  const dialog = document.querySelector("#imageDialog");
+  const preview = dialog.querySelector("img");
   let source;
 
+  events.on(media, "click", () => {
+    const image = media.querySelector("img");
+    if (!image?.naturalWidth) return;
+    preview.src = image.src;
+    preview.alt = image.alt;
+    preview.style.setProperty("--ratio", image.naturalWidth / image.naturalHeight);
+    pauseAdvance();
+    dialog.showModal();
+  });
+  events.on(dialog, "click", event => {
+    if (event.target !== preview) dialog.close();
+  });
+  events.on(dialog, "close", () => {
+    if (dialog.open) return;
+    preview.removeAttribute("src");
+    resumeAdvance();
+  });
+
   function hide() {
+    dialog.close();
     card.classList.add("hidden");
+    media.hidden = true;
     media.replaceChildren();
   }
 
   function show(topic, target) {
     if (!target) return;
+    dialog.close();
     const active = document.activeElement;
     source = card.contains(active) ? source : active?.closest("[data-selectable]");
     name.textContent = target.name;
@@ -29,6 +52,8 @@ export function createInfoCards({ revealInfo }) {
     link.href = target.url ?? target.wikipedia_url;
     link.textContent = isAssociation ? "Zum Verband ↗" : "Mehr auf Wikipedia ↗";
     media.replaceChildren();
+    media.hidden = !target.image;
+    media.disabled = true;
     const image = new Image();
     image.hidden = true;
     image.className = isAssociation ? "targetMap" : topic === "city" ? "targetCrest" : "targetPhoto";
@@ -36,10 +61,16 @@ export function createInfoCards({ revealInfo }) {
     image.addEventListener("load", () => {
       if (!image.isConnected) return;
       image.hidden = false;
-      revealInfo(card);
+      media.disabled = false;
     }, { once: true });
-    image.src = isAssociation ? `data/${target.image}` : `assets/media/${target.image}`;
-    media.append(image);
+    image.addEventListener("error", () => {
+      if (image.isConnected) media.hidden = true;
+    }, { once: true });
+    if (target.image) {
+      media.setAttribute("aria-label", `${image.alt} vergrößern`);
+      image.src = isAssociation ? `data/${target.image}` : `assets/media/${target.image}`;
+      media.append(image);
+    }
     card.classList.remove("hidden");
     revealInfo(card);
   }
@@ -49,5 +80,5 @@ export function createInfoCards({ revealInfo }) {
     const focusTarget = source?.hasAttribute("data-selectable") ? source : document.querySelector("#question");
     focusTarget.focus({ preventScroll: true });
   });
-  return { hide, show, destroy: events.destroy };
+  return { hide, show, destroy() { events.destroy(); hide(); } };
 }

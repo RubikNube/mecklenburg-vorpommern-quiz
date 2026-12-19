@@ -20,7 +20,8 @@ export function fitMapBounds(source, aspectRatio) {
 // Grow the phone viewport with the zoom until it fills the available height.
 // Beyond that point, zooming crops the map vertically as well as horizontally.
 function viewHeight(width, bounds) {
-  return Math.min(bounds.height, width * (bounds.maxHeightRatio ?? bounds.height / bounds.width));
+  const height = Math.min(bounds.height, width * (bounds.maxHeightRatio ?? bounds.height / bounds.width));
+  return Math.max(height, width * (bounds.minHeightRatio ?? 0));
 }
 
 export function constrainView(view, bounds) {
@@ -28,7 +29,9 @@ export function constrainView(view, bounds) {
   const height = viewHeight(width, bounds);
   return {
     x: clamp(view.x, bounds.x, bounds.x + bounds.width - width),
-    y: clamp(view.y, bounds.y, bounds.y + bounds.height - height),
+    // Center the overview and keep its extra space outside the pannable area.
+    y: height > bounds.height ? bounds.y + (bounds.height - height) / 2
+      : clamp(view.y, bounds.y, bounds.y + bounds.height - height),
     width,
     height,
   };
@@ -103,7 +106,9 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
     if (!width || !height) return sourceBounds;
     if (!compact) return fitMapBounds(sourceBounds, width / height);
     const available = windowHeight - chromeHeight;
-    return { ...sourceBounds, maxHeightRatio: Math.max(sourceBounds.height / sourceBounds.width, available / width) };
+    const minHeightRatio = windowHeight * 0.6 / width;
+    return { ...sourceBounds, minHeightRatio,
+      maxHeightRatio: Math.max(minHeightRatio, sourceBounds.height / sourceBounds.width, available / width) };
   }
 
   let layout = measureLayout();
@@ -122,9 +127,8 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   function render(next, gestureCenter) {
     view = constrainView(next, bounds);
     const zoom = bounds.width / view.width;
-    const ratio = !bounds.maxHeightRatio ? null
-      : view.height === bounds.height ? view.width / view.height : 1 / bounds.maxHeightRatio;
-    const growing = ratio !== null && frameRatio !== null && ratio < frameRatio;
+    const ratio = bounds.maxHeightRatio ? view.width / view.height : null;
+    const growing = ratio !== null && frameRatio !== null && ratio < frameRatio - 1e-8;
     if (ratio !== frameRatio) {
       frameRatio = ratio;
       if (ratio === null) svg.style.removeProperty("--view-ratio");
@@ -365,7 +369,7 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
     layout = nextLayout;
     const nextBounds = measureBounds(layout);
     if (nextBounds.width === bounds.width && nextBounds.height === bounds.height
-      && nextBounds.maxHeightRatio === bounds.maxHeightRatio) return;
+      && nextBounds.minHeightRatio === bounds.minHeightRatio && nextBounds.maxHeightRatio === bounds.maxHeightRatio) return;
     cancel();
     const zoom = bounds.width / view.width;
     const center = { x: view.x + view.width / 2, y: view.y + view.height / 2 };

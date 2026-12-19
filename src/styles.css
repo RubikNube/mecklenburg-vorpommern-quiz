@@ -225,13 +225,20 @@ dialog::backdrop { background: #091b35a8; }
 
 .infoPanel { order: 2; }
 .infoPanel:not(:has(.targetInfo:not(.hidden))) { display: none; }
-.targetInfo { position: relative; overflow-wrap: anywhere; }
-.targetCopy h2 { margin: 0 34px 6px 0; font-family: Georgia, serif; font-size: 1.35rem; font-weight: 400; }
+.targetInfo { display: flow-root; position: relative; overflow-wrap: anywhere; }
+.targetCopy h2 { margin: 0 0 6px; font-family: Georgia, serif; font-size: 1.35rem; font-weight: 400; }
 .targetCopy p { margin: 4px 0 8px; }
-.targetMap { display: block; width: 100%; max-height: 185px; margin-bottom: 10px; }
-.targetPhoto { display: block; width: 100%; max-height: 185px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; }
-.targetCrest { display: block; width: 62px; height: 68px; object-fit: contain; margin-bottom: 8px; }
-.infoClose { position: absolute; top: 7px; right: 7px; width: 44px; padding: 0; font-size: 1.35rem; }
+.targetMedia { float: left; width: 72px; height: 72px; margin: 0 12px 4px 0; padding: 0; cursor: zoom-in; }
+.targetMedia img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+.targetMedia .targetPhoto { object-fit: cover; }
+.imageDialog { width: 100%; max-width: none; height: 100dvh; max-height: none; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.imageDialog::backdrop { background: #020914ed; }
+.imageDialog[open] { display: grid; place-items: center; }
+.imageDialog img { width: min(100vw, (100dvh - 112px) * var(--ratio)); height: auto; max-height: calc(100dvh - 112px); object-fit: contain; }
+html:has(.imageDialog[open]) { overflow: hidden; }
+.targetInfo .infoClose { float: right; margin: -3px -3px 4px 6px; }
+.imageDialog .infoClose { position: absolute; top: 7px; right: 7px; }
+.infoClose { width: 44px; padding: 0; font-size: 1.35rem; }
 .photoQuestion { display: grid; gap: 8px; margin-bottom: 12px; }
 .photoQuestion img { display: block; width: 100%; max-height: min(47vh, 400px); object-fit: contain; border-radius: 8px; background: var(--tint); }
 .photoQuestion img[hidden], .photoQuestion p:empty { display: none; }
@@ -253,6 +260,9 @@ dialog::backdrop { background: #091b35a8; }
   .modeGrid { grid-template-columns: 1fr; }
   .modeCard { grid-template-columns: 50px minmax(0, 1fr) 16px; padding: 7px 10px; }
   .modeCard__thumbnail { width: 50px; height: 50px; }
+  .targetInfo { padding: 10px; font-size: .92rem; }
+  .targetCopy h2 { font-size: 1.15rem; }
+  .targetCopy p { margin-block: 4px; }
   .mapQuestion .workspace { gap: 6px; }
   .mapQuestion .questionBar, :is(.mapQuestion, .learnMode) .mapWrap { margin-inline: -12px; }
   .mapQuestion .questionBar { padding: 6px 10px 8px; }

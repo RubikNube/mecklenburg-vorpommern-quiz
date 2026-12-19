@@ -361,13 +361,24 @@ try {
   await configure(3);
   await click("#start");
   assert.equal(await evaluate('new Set([...document.querySelectorAll("#options button")].map(button => button.textContent)).size'), 4);
+  await evaluate('document.querySelector("#autoNext").checked = true');
   await answerCurrent();
+  await waitFor('!document.querySelector("#targetMedia").disabled');
+  await click("#targetMedia");
+  await delay(1750);
+  assert.ok(await evaluate('document.querySelector("#imageDialog").open'));
+  await click("#imageDialog button");
+  await waitFor('document.querySelector("#targetInfo").classList.contains("hidden")');
   assert.match(await read("#targetDetail"), /^Verwaltungssitz:/);
 
   await waitFor('navigator.serviceWorker.controller && document.querySelector("#offlineStatus").textContent === "Offline verfügbar"');
   await command("Network.setBypassServiceWorker", { bypass: true });
   await command("Network.setCacheDisabled", { cacheDisabled: true });
   blockPhotos = true;
+  await chooseMode("sight");
+  await evaluate('document.querySelector("#sight-doberaner-muenster").dispatchEvent(new MouseEvent("click", { bubbles: true }))');
+  await waitFor('document.querySelector("#targetMedia").hidden && document.querySelector("#targetFact").checkVisibility()');
+  assert.equal(await read("#targetName"), "Doberaner Münster");
   await chooseMode("photo");
   await configure(3);
   await click("#start");
@@ -418,17 +429,28 @@ try {
     const toolbar = document.querySelector(".mapToolbar").getBoundingClientRect();
     return launchBar.height > 0 && toolbar.top >= launchBar.bottom;
   })()`), "The sticky launch bar leaves the learning toolbar accessible");
+  await evaluate('document.querySelector("#sight-doberaner-muenster").dispatchEvent(new MouseEvent("click", { bubbles: true }))');
+  await waitFor('document.querySelector("#targetMedia .targetPhoto")?.checkVisibility()');
+  await delay(500);
+  assert.ok(await evaluate(`(() => {
+    const pinned = document.querySelector("#topicLaunch").getBoundingClientRect();
+    const map = document.querySelector("#mvMap").getBoundingClientRect();
+    const card = document.querySelector("#targetInfo").getBoundingClientRect();
+    return card.bottom <= innerHeight && Math.min(map.bottom, innerHeight) - Math.max(map.top, pinned.bottom) >= innerHeight * 0.6 - 1;
+  })()`), "Doberaner Münster and the sticky launch bar leave 60% of the screen for the map");
+  await click("#closeTargetInfo");
   await click("#mapZoomReset");
   await click("#launchTopicButton");
   for (const [width, height] of phoneSizes) {
     await command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     await waitFor(`innerWidth === ${width} && innerHeight === ${height}`);
+    await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
     await mapCenter();
     const full = await mapSize();
-    assert.ok(full.width >= width - 32 && Math.abs(full.height - full.width * 810 / 1220) < 1);
+    assert.ok(full.width >= width - 32 && full.height >= height * 0.6 - 1, JSON.stringify({ width, height, full }));
     await zoomInThreeSteps();
     const zoomed = await mapSize();
-    assert.ok(zoomed.height >= height / 2 && zoomed.height > full.height && zoomed.bottom <= height + 1);
+    assert.ok(zoomed.height >= full.height && zoomed.bottom <= height + 1);
     assert.ok(await evaluate('document.querySelector(".mapToolbar").getBoundingClientRect().top >= 0 && document.documentElement.scrollWidth <= innerWidth'));
     await click("#mapZoomReset");
     assert.equal((await mapSize()).height, full.height);
@@ -436,21 +458,34 @@ try {
   }
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 650, deviceScaleFactor: 1, mobile: true });
   await waitFor("innerHeight === 650");
+  await waitFor('Math.abs(document.querySelector("#mvMap").getBoundingClientRect().height - 390) < 1');
   const learningCenter = await mapCenter();
   const learningOverviewHeight = (await mapSize()).height;
   await touchMap(learningCenter, "touchStart", [-25, 25]);
   await touchMap(learningCenter, "touchMove", [-45, 45]);
   await waitFor('parseInt(document.querySelector("#mapZoomPercentage").textContent, 10) >= 175');
   await touchMap(learningCenter, "touchEnd", []);
-  assert.ok((await mapSize()).height > learningOverviewHeight);
+  assert.ok((await mapSize()).height >= learningOverviewHeight);
   await evaluate('document.querySelector("#map-landkreis-rostock").dispatchEvent(new MouseEvent("click", { bubbles: true }))');
   await waitFor(`(() => {
     const map = document.querySelector("#mvMap").getBoundingClientRect();
     const card = document.querySelector("#targetInfo").getBoundingClientRect();
-    return document.querySelector("#targetMedia img")?.checkVisibility() && card.bottom <= innerHeight - 10 && map.top < 0;
+    const pinned = document.querySelector("#topicLaunch").getBoundingClientRect().bottom;
+    return document.querySelector("#targetMedia img")?.checkVisibility() && card.top < innerHeight
+      && Math.min(map.bottom, innerHeight) - Math.max(map.top, pinned) >= innerHeight * 0.6 - 1;
   })()`);
   const learningView = await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")');
-  const swipeStart = { x: learningCenter.x, y: 50 };
+  await delay(500);
+  assert.equal(await evaluate('document.querySelector("#targetMedia").offsetWidth'), 72);
+  await evaluate('document.querySelector("#targetMedia").focus({preventScroll: true})');
+  await click("#targetMedia");
+  await waitFor('document.querySelector("#imageDialog:modal img")?.offsetWidth >= innerWidth - 1');
+  await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await waitFor('!document.querySelector("#imageDialog").open && document.activeElement.id === "targetMedia"');
+  await click("#targetMedia");
+  await click("#imageDialog");
+  await waitFor('!document.querySelector("#imageDialog").open');
+  const swipeStart = { x: learningCenter.x, y: 110 };
   await touchMap(swipeStart, "touchStart", [0]);
   for (const dy of [30, 80, 140, 200]) {
     await touchMap({ ...swipeStart, y: swipeStart.y + dy }, "touchMove", [0]);
@@ -499,13 +534,13 @@ try {
     await command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     await delay(150);
     const full = await mapSize();
-    assert.ok(full.width >= width - 32 && Math.abs(full.height - full.width * 810 / 1220) < 1);
+    assert.ok(full.width >= width - 32 && full.height >= height * 0.6 - 1, JSON.stringify({ width, height, full }));
     assert.ok(await evaluate('document.querySelector(".questionBar #restart").checkVisibility() && document.documentElement.scrollWidth <= innerWidth'));
     await zoomInThreeSteps();
     await delay(100);
     const zoomed = await mapSize();
     assert.ok(zoomed.bottom <= height + 1);
-    assert.ok(zoomed.height >= height / 2);
+    assert.ok(zoomed.height >= full.height);
     await evaluate('document.querySelector("footer .mapHelp summary").click()');
     assert.equal((await mapSize()).height, zoomed.height);
     assert.equal(await read("#mapZoomPercentage"), "195 %");
@@ -536,7 +571,7 @@ try {
     return (await mapSize()).height;
   };
   const growingHeight = await pinch(35);
-  assert.ok(growingHeight > fullHeight);
+  assert.ok(growingHeight >= fullHeight);
   // Mobile browser chrome can change the viewport height while the fingers are down.
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 864, deviceScaleFactor: 1, mobile: true });
   const heights = [];
