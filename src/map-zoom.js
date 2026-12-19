@@ -81,41 +81,59 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   const original = svg.viewBox.baseVal;
   const sourceBounds = { x: original.x, y: original.y, width: original.width, height: original.height };
   const questionBar = document.querySelector(".questionBar");
-  const mapHeader = host.parentElement.querySelector(".mapHeader");
-  function measureBounds() {
+  const panel = host.parentElement;
+  const mapHeader = panel.querySelector(".mapHeader");
+  const workspace = document.querySelector(".workspace");
+  const phone = window.matchMedia("(max-width: 600px)");
+  const compactMap = () => phone.matches && document.body.classList.contains("mapQuestion");
+  function measureLayout() {
     const rect = svg.getBoundingClientRect();
-    if (!rect.width || !rect.height) return sourceBounds;
-    if (!document.body.classList.contains("mapQuestion") || !window.matchMedia("(max-width: 600px)").matches) {
-      return fitMapBounds(sourceBounds, rect.width / rect.height);
-    }
-    const panel = host.parentElement.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(document.querySelector(".workspace")).rowGap);
-    const available = window.innerHeight - questionBar.getBoundingClientRect().height - gap - (panel.height - rect.height);
-    return { ...sourceBounds, maxHeightRatio: Math.max(sourceBounds.height / sourceBounds.width, available / rect.width) };
+    const compact = compactMap() && Boolean(rect.width && rect.height);
+    const chromeHeight = compact ? questionBar.getBoundingClientRect().height
+      + parseFloat(getComputedStyle(workspace).rowGap) + panel.getBoundingClientRect().height - rect.height : 0;
+    return { width: rect.width, height: rect.height, compact, chromeHeight,
+      windowWidth: window.innerWidth, windowHeight: window.innerHeight };
   }
-  let bounds = measureBounds();
+
+  function measureBounds({ width, height, compact, chromeHeight, windowHeight }) {
+    if (!width || !height) return sourceBounds;
+    if (!compact) return fitMapBounds(sourceBounds, width / height);
+    const available = windowHeight - chromeHeight;
+    return { ...sourceBounds, maxHeightRatio: Math.max(sourceBounds.height / sourceBounds.width, available / width) };
+  }
+
+  let layout = measureLayout();
+  let bounds = measureBounds(layout);
   let view = { ...bounds };
+  let frameRatio = null;
+  let resizeDeferred = false;
   let gesture = null;
   let pointerId = null;
   let suppressClickUntil = 0;
+  let touchFrame = null;
+  let pendingTouchPoints = null;
   const listeners = new AbortController();
   const on = (target, type, handler, options = {}) => target.addEventListener(type, handler, { ...options, signal: listeners.signal });
 
   function render(next, gestureCenter) {
-    const growing = bounds.maxHeightRatio && next.width < view.width;
     view = constrainView(next, bounds);
     const zoom = bounds.width / view.width;
-    if (bounds.maxHeightRatio) svg.style.setProperty("--view-ratio", String(view.width / view.height));
-    else svg.style.removeProperty("--view-ratio");
+    const ratio = !bounds.maxHeightRatio ? null
+      : view.height === bounds.height ? view.width / view.height : 1 / bounds.maxHeightRatio;
+    const growing = ratio !== null && frameRatio !== null && ratio < frameRatio;
+    if (ratio !== frameRatio) {
+      frameRatio = ratio;
+      if (ratio === null) svg.style.removeProperty("--view-ratio");
+      else svg.style.setProperty("--view-ratio", String(ratio));
+    }
     // A short page may initially leave the settings above the question.
     // Scroll only as far as necessary to expose the newly added map area.
     if (growing) {
-      const overflow = host.parentElement.getBoundingClientRect().bottom - window.innerHeight;
+      const overflow = panel.getBoundingClientRect().bottom - window.innerHeight;
       if (overflow > 0) window.scrollBy({ top: Math.ceil(overflow), behavior: "instant" });
     }
-    if (gestureCenter) {
-      // Measure after expansion and scrolling to keep the grabbed point under the fingers.
-      const rect = svg.getBoundingClientRect();
+    const rect = gestureCenter ? svg.getBoundingClientRect() : null;
+    if (rect?.width) {
       const scale = view.width / rect.width;
       view = constrainView({
         width: view.width,
@@ -123,12 +141,14 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
         y: gesture.view.y + gesture.anchor.y * gesture.view.height - (gestureCenter.y - rect.top) * scale,
       }, bounds);
     }
-    svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.width} ${view.height}`);
+    const viewBox = `${view.x} ${view.y} ${view.width} ${view.height}`;
+    if (svg.getAttribute("viewBox") !== viewBox) svg.setAttribute("viewBox", viewBox);
     host.classList.toggle("mapHost--zoomed", zoom > 1);
     zoomIn.disabled = zoom >= MAX_ZOOM;
     zoomOut.disabled = zoom <= 1;
     resetButton.disabled = zoom <= 1;
-    percentage.textContent = `${Math.round(zoom * 100)} %`;
+    const label = `${Math.round(zoom * 100)} %`;
+    if (percentage.textContent !== label) percentage.textContent = label;
   }
 
   function anchorAt(position) {
@@ -141,6 +161,9 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   }
 
   function clearGesture() {
+    if (touchFrame !== null) cancelAnimationFrame(touchFrame);
+    touchFrame = null;
+    pendingTouchPoints = null;
     if (gesture?.moved) blockClick();
     gesture = null;
     const capturedPointer = pointerId;
@@ -175,8 +198,18 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   }
 
   function reset() {
-    clearGesture();
+    cancel();
+    if (resizeDeferred) resize();
     render(bounds);
+  }
+
+  function flushTouchMove() {
+    if (touchFrame === null) return;
+    cancelAnimationFrame(touchFrame);
+    touchFrame = null;
+    const points = pendingTouchPoints;
+    pendingTouchPoints = null;
+    move(points);
   }
 
   on(zoomIn, "click", () => render(zoomView(view, bounds, STEP)));
@@ -229,26 +262,29 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
   let touchOwned = false;
   on(svg, "touchstart", (event) => {
     const points = touches(event);
+    // Single taps must retain native click/focus behavior, even when zoomed.
+    if (points.length > 1 && event.cancelable) event.preventDefault();
+    flushTouchMove();
     if (!touchActive) suppressClickUntil = 0;
     const moved = touchActive && gesture?.moved;
     touchActive = true;
     touchOwned ||= points.length > 1 || view.width < bounds.width;
     begin(points, moved);
-    // Single taps must retain native click/focus behavior, even when zoomed.
-    if (points.length > 1 && event.cancelable) event.preventDefault();
   }, { passive: false });
   on(svg, "touchmove", (event) => {
     if (!touchActive || !gesture) return;
     const points = touches(event);
     if (touchOwned) {
       if (event.cancelable) event.preventDefault();
-      move(points);
+      pendingTouchPoints = points;
+      if (touchFrame === null) touchFrame = requestAnimationFrame(flushTouchMove);
     } else {
       gesture.moved ||= isDrag(gesture.start, points[0]);
     }
   }, { passive: false });
   on(svg, "touchend", (event) => {
     if (!touchActive) return;
+    flushTouchMove();
     // Rebase when a finger lifts so the remaining finger never causes a jump.
     if (event.touches.length) {
       begin(touches(event), gesture?.moved);
@@ -256,13 +292,13 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
       clearGesture();
       touchActive = false;
       touchOwned = false;
+      if (resizeDeferred) resize();
     }
   });
   on(svg, "touchcancel", () => {
     blockClick();
-    clearGesture();
-    touchActive = false;
-    touchOwned = false;
+    cancel();
+    if (resizeDeferred) resize();
   });
 
   on(svg, "wheel", (event) => {
@@ -300,7 +336,15 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
     touchOwned = false;
   }
   function resize() {
-    const nextBounds = measureBounds();
+    const nextLayout = measureLayout();
+    // Scrolling as the map grows can move the browser toolbar during a pinch.
+    // Keep using the same bounds until the fingers lift if only the viewport height changed.
+    resizeDeferred = touchOwned && layout.compact && nextLayout.compact
+      && nextLayout.width === layout.width && nextLayout.windowWidth === layout.windowWidth
+      && nextLayout.chromeHeight === layout.chromeHeight && nextLayout.windowHeight !== layout.windowHeight;
+    if (resizeDeferred) return;
+    layout = nextLayout;
+    const nextBounds = measureBounds(layout);
     if (nextBounds.width === bounds.width && nextBounds.height === bounds.height
       && nextBounds.maxHeightRatio === bounds.maxHeightRatio) return;
     cancel();
@@ -313,12 +357,20 @@ export function createMapZoom({ svg, host, zoomIn, zoomOut, resetButton, percent
       width: bounds.width / zoom,
     });
   }
-  const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(svg);
+  const resizeObserver = new ResizeObserver((entries) => {
+    // In a compact map the SVG sets the host's height. Only its width is an input.
+    if (layout.compact && compactMap()
+      && entries.every(({ target, contentRect }) => target === host && contentRect.width === layout.width)) return;
+    resize();
+  });
+  resizeObserver.observe(host);
   resizeObserver.observe(questionBar);
   resizeObserver.observe(mapHeader);
-  on(window, "blur", cancel);
-  on(window, "resize", () => { cancel(); resize(); });
+  on(window, "blur", () => {
+    cancel();
+    if (resizeDeferred) resize();
+  });
+  on(window, "resize", resize);
   on(svg, "dragstart", (event) => event.preventDefault());
   render(view);
 

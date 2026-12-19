@@ -459,10 +459,55 @@ try {
   const touch = (type, distances, offset = 0) => command("Input.dispatchTouchEvent", {
     type, touchPoints: distances.map((distance, id) => ({ id, x: center.x + distance + offset, y: center.y })),
   });
+  const mapZoom = async () => parseInt(await read("#mapZoomPercentage"), 10);
+  const fullHeight = (await mapSize()).height;
   await touch("touchStart", [-25, 25]);
-  await touch("touchMove", [-65, 65]);
+  const pinch = async (distance) => {
+    await touch("touchMove", [-distance, distance]);
+    const zoom = Math.min(400, distance * 4);
+    await waitFor(`Math.abs(parseInt(document.querySelector("#mapZoomPercentage").textContent, 10) - ${zoom}) <= 1`);
+    return (await mapSize()).height;
+  };
+  const growingHeight = await pinch(35);
+  assert.ok(growingHeight > fullHeight);
+  // Mobile browser chrome can change the viewport height while the fingers are down.
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 864, deviceScaleFactor: 1, mobile: true });
+  const heights = [];
+  for (const distance of [45, 55, 65, 75, 85, 95, 105]) heights.push(await pinch(distance));
+  assert.ok(heights.every((height, index) => height >= (heights[index - 1] ?? growingHeight)));
+  assert.ok(heights.at(-1) > growingHeight && heights.at(-1) === heights.at(-2));
+  assert.equal(await mapZoom(), 400);
+  for (const distance of [95, 85, 75, 65, 55, 45]) await pinch(distance);
+  assert.ok((await mapSize()).height < heights.at(-1));
   await touch("touchEnd", []);
-  assert.ok(parseInt(await read("#mapZoomPercentage"), 10) > 100);
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await waitFor("innerHeight === 844");
+  assert.equal(await mapZoom(), 180);
+
+  // Dispatch a partial lift explicitly. CDP's touchEnd lifts all active fingers.
+  const continuedPan = await evaluate(`(async () => {
+    const map = document.querySelector("#mvMap");
+    const box = map.getBoundingClientRect();
+    const center = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const first = x => new Touch({ target: map, identifier: 0, clientX: x, clientY: y });
+    const second = x => new Touch({ target: map, identifier: 1, clientX: x, clientY: y });
+    const dispatch = (type, touches, changedTouches = touches) => map.dispatchEvent(
+      new TouchEvent(type, { touches, targetTouches: touches, changedTouches, bubbles: true, cancelable: true })
+    );
+    dispatch("touchstart", [first(center - 25), second(center + 25)]);
+    dispatch("touchmove", [first(center - 30), second(center + 30)]);
+    dispatch("touchend", [first(center - 30)], [second(center + 30)]);
+    const beforePan = map.getAttribute("viewBox");
+    dispatch("touchmove", [first(center + 8)]);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const afterPan = map.getAttribute("viewBox");
+    dispatch("touchend", [], [first(center + 8)]);
+    return beforePan !== afterPan;
+  })()`);
+  assert.ok(continuedPan);
+  assert.equal(await mapZoom(), 216);
+  assert.equal(await read("#score"), "0");
   const oldView = await evaluate('document.querySelector("#mvMap").getAttribute("viewBox")');
   const question = await read("#question");
   await checkTheme("dark", "dark");
